@@ -1592,6 +1592,9 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
       case "btc-sale": return t("crypto.btcSalesTitle");
       case "sol-purchase": return t("crypto.solExchangesTitle");
       case "sol-sale": return t("crypto.solSalesTitle");
+      // The API always resolves "usdw-spend" into a "usdw-sale" before responding — this case
+      // only exists to satisfy the shared type, never actually renders.
+      case "usdw-spend": return t("crypto.usdwSalesTitle");
     }
   }
 
@@ -1603,6 +1606,7 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
       case "btc-sale": return `${fmtDate(p.date)} · ${p.btcAmount} BTC → ${p.usdwReceived} USDW @ ${p.btcPriceUsdw}`;
       case "sol-purchase": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW → ${p.solAmount} SOL @ ${p.solPriceUsdw}`;
       case "sol-sale": return `${fmtDate(p.date)} · ${p.solAmount} SOL → ${p.usdwReceived} USDW @ ${p.solPriceUsdw}`;
+      case "usdw-spend": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW`;
     }
   }
 

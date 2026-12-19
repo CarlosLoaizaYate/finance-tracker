@@ -3,6 +3,7 @@ import { createWorker } from "tesseract.js";
 import { getAuthUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
 import { parseWeniaReceipt } from "@/lib/parse-wenia-receipt";
+import { fetchLiveUsdCopRate } from "@/lib/live-fx-rate";
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,26 @@ export async function POST(req: NextRequest) {
         { error: "No se reconoció el comprobante. Verifica que sea una captura de una \"Transacción exitosa\" de Wenia." },
         { status: 422 }
       );
+    }
+
+    // A direct USDW spend has no price of its own on the receipt — value it at today's rate
+    // (rather than whatever was last saved in a snapshot) and hand it off as an ordinary usdw-sale.
+    if (parsed.kind === "usdw-spend") {
+      const liveRate = await fetchLiveUsdCopRate();
+      if (liveRate == null) {
+        return NextResponse.json(
+          { error: "No se pudo obtener la tasa USD/COP en vivo para valorizar este gasto. Intenta de nuevo en un momento." },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({
+        kind: "usdw-sale",
+        date: parsed.date,
+        receiptNumber: parsed.receiptNumber,
+        usdwAmount: parsed.usdwAmount,
+        commissionCop: 0,
+        copReceived: Math.round(parsed.usdwAmount * liveRate),
+      });
     }
 
     return NextResponse.json(parsed);

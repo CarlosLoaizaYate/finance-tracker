@@ -40,7 +40,38 @@ Mostrar menos 7x
 ¿Quieres hacer algo más?
 `;
 
+// Real OCR output from a "Compra Wenia Card" receipt (direct USDW spend, alphanumeric receipt
+// number, no origin/price fields — a different shape from the exchange receipts above).
+const CARD_PURCHASE = `18:31 1 — ES
+< Detalle del movimiento
+Transacción exitosa
+Comprobante N*
+ctx-3NF3EvggXaVYtAhWegCXxrEKBkT
+09/12/2026 7:07 AM
+Tipo de transacción:
+Compra Wenia Card
+Criptoactivos usados
+6 20 USDW
+Datos de la transacción
+Monto vendido 20 USDW
+Lo pagas a Wenia S.A.S por tu compra.
+Comisión 0.00
+N?* de tarjeta *7016
+Mostrar menos 7
+`;
+
 describe("parseWeniaReceipt", () => {
+  it("parses a Wenia Card purchase (direct USDW spend) receipt", () => {
+    const result = parseWeniaReceipt(CARD_PURCHASE);
+    expect(result).toEqual({
+      kind: "usdw-spend",
+      date: "2026-12-09",
+      receiptNumber: "ctx-3NF3EvggXaVYtAhWegCXxrEKBkT",
+      usdwAmount: 20,
+      commissionUsdw: 0,
+    });
+  });
+
   it("parses a SOL purchase receipt", () => {
     const result = parseWeniaReceipt(SOL_PURCHASE_1);
     expect(result).toEqual({

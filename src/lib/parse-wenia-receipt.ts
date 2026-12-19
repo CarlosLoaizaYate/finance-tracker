@@ -15,7 +15,11 @@ export type ParsedWeniaReceipt =
   | { kind: "btc-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; btcPriceUsdw: number; btcAmount: number }
   | { kind: "btc-sale"; date: string; receiptNumber: string; btcAmount: number; commissionUsdw: number; btcPriceUsdw: number; usdwReceived: number }
   | { kind: "sol-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; solPriceUsdw: number; solAmount: number }
-  | { kind: "sol-sale"; date: string; receiptNumber: string; solAmount: number; commissionUsdw: number; solPriceUsdw: number; usdwReceived: number };
+  | { kind: "sol-sale"; date: string; receiptNumber: string; solAmount: number; commissionUsdw: number; solPriceUsdw: number; usdwReceived: number }
+  // A direct USDW spend (e.g. paying for a Wenia Card top-up) — no asset is received in exchange,
+  // so unlike the others there's no price on the receipt to value it with. The API route resolves
+  // this into a usdw-sale using a live USD/COP rate before it reaches the client.
+  | { kind: "usdw-spend"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number };
 
 interface AmountMatch { amount: number; symbol: string }
 
@@ -33,23 +37,33 @@ function amountAfter(text: string, label: string, window = 60): AmountMatch | nu
 export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {
   if (!/Transacci[oó]n exitosa/i.test(text)) return null;
 
-  const receiptMatch = text.match(/Comprobante\s*N[°ºo*]?\s*(\d+)/i);
+  // The receipt number is numeric on an exchange receipt, but alphanumeric (e.g.
+  // "ctx-3NF3EvggXaVYtAhWegCXxrEKBkT") on a card-purchase one — accept either.
+  const receiptMatch = text.match(/Comprobante\s*N[°ºo*]?\s*([A-Za-z0-9-]+)/i);
   const dateMatch = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
   if (!receiptMatch || !dateMatch) return null;
   const receiptNumber = receiptMatch[1];
   const date = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
 
+  const commission = amountAfter(text, "Comisi[oó]n");
+  // The fee is taken out of whichever side it's denominated in — usually the destination asset
+  // for a buy — so only count it against USDW/COP cost when it's actually charged in USDW/COP.
+  const commissionIn = (symbol: string) => (commission && commission.symbol === symbol ? commission.amount : 0);
+
+  // A "Compra Wenia Card" receipt just spends USDW directly — no asset is received in exchange, so
+  // none of the origin/destination/price fields below apply.
+  if (/Compra Wenia Card/i.test(text)) {
+    const spent = amountAfter(text, "Monto vendido") ?? amountAfter(text, "Criptoactivos usados");
+    if (!spent) return null;
+    return { kind: "usdw-spend", date, receiptNumber, usdwAmount: spent.amount, commissionUsdw: commissionIn("USDW") };
+  }
+
   // "Recibiste" is sometimes on its own line before the amount (vs. "Monto de destino", which is
   // always inline) — give it a wider window to still catch the amount below it.
   const received = amountAfter(text, "Recibiste", 40) ?? amountAfter(text, "Monto de destino");
   const origin = amountAfter(text, "Monto de origen");
-  const commission = amountAfter(text, "Comisi[oó]n");
   const price = amountAfter(text, "Precio");
   if (!received || !origin || !price) return null;
-
-  // The fee is taken out of whichever side it's denominated in — usually the destination asset
-  // for a buy — so only count it against USDW/COP cost when it's actually charged in USDW/COP.
-  const commissionIn = (symbol: string) => (commission && commission.symbol === symbol ? commission.amount : 0);
 
   if (origin.symbol === "USDW" && received.symbol === "BTC") {
     return { kind: "btc-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionIn("USDW"), btcPriceUsdw: price.amount, btcAmount: received.amount };
