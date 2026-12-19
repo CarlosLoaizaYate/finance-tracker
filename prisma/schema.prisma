@@ -381,6 +381,8 @@ model CryptoSnapshot {
   btcPriceUsd Float    // USD per 1 BTC
   solPriceUsd Float    @default(0) // USD per 1 SOL
   usdwBalance Float?   // actual USDW balance on this date, if you want to track interest earned beyond purchases/exchanges
+  btcBalance  Float?   // actual BTC balance on this date, if you want to track staking/rewards beyond purchases/sales
+  solBalance  Float?   // actual SOL balance on this date, if you want to track staking/rewards beyond purchases/sales
   createdAt   DateTime @default(now())
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)

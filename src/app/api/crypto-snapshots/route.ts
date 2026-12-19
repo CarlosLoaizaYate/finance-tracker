@@ -12,6 +12,8 @@ const upsertSchema = z.object({
   btcPriceUsd: z.number(),
   solPriceUsd: z.number().optional(),
   usdwBalance: z.number().nullable().optional(),
+  btcBalance: z.number().nullable().optional(),
+  solBalance: z.number().nullable().optional(),
 });
 
 export async function GET() {
@@ -45,7 +47,14 @@ export async function PUT(req: NextRequest) {
           year: body.year,
         },
       },
-      update: { usdCopRate: body.usdCopRate, btcPriceUsd: body.btcPriceUsd, solPriceUsd: body.solPriceUsd ?? 0, usdwBalance: body.usdwBalance ?? null },
+      update: {
+        usdCopRate: body.usdCopRate,
+        btcPriceUsd: body.btcPriceUsd,
+        solPriceUsd: body.solPriceUsd ?? 0,
+        usdwBalance: body.usdwBalance ?? null,
+        btcBalance: body.btcBalance ?? null,
+        solBalance: body.solBalance ?? null,
+      },
       create: {
         day: body.day,
         month: body.month,
@@ -54,6 +63,8 @@ export async function PUT(req: NextRequest) {
         btcPriceUsd: body.btcPriceUsd,
         solPriceUsd: body.solPriceUsd ?? 0,
         usdwBalance: body.usdwBalance ?? null,
+        btcBalance: body.btcBalance ?? null,
+        solBalance: body.solBalance ?? null,
         userId: user.id,
       },
     });

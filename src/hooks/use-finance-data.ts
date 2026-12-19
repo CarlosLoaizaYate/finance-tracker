@@ -915,6 +915,8 @@ export interface CryptoSnapshot {
   btcPriceUsd: number;
   solPriceUsd: number;
   usdwBalance: number | null;
+  btcBalance: number | null;
+  solBalance: number | null;
   createdAt: string;
 }
 
@@ -1096,7 +1098,7 @@ export function useCryptoSnapshots() {
 export function useUpsertCryptoSnapshot() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { day: number; month: number; year: number; usdCopRate: number; btcPriceUsd: number; solPriceUsd?: number; usdwBalance?: number | null }) =>
+    mutationFn: (data: { day: number; month: number; year: number; usdCopRate: number; btcPriceUsd: number; solPriceUsd?: number; usdwBalance?: number | null; btcBalance?: number | null; solBalance?: number | null }) =>
       put("/api/crypto-snapshots", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["crypto-snapshots"] }),
   });

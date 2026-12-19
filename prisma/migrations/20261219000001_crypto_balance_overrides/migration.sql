@@ -1,0 +1,2 @@
+ALTER TABLE "CryptoSnapshot" ADD COLUMN "btcBalance" DOUBLE PRECISION;
+ALTER TABLE "CryptoSnapshot" ADD COLUMN "solBalance" DOUBLE PRECISION;

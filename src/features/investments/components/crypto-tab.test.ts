@@ -16,7 +16,7 @@ function usdwSell(id: string, date: string, usdwAmount: number, copReceived: num
   return { id, date, usdwAmount, commissionCop: 0, copReceived, notes: "", createdAt: date };
 }
 function snap(id: string, y: number, m: number, d: number, usdCopRate: number, btcPriceUsd = 0, solPriceUsd = 0): CryptoSnapshot {
-  return { id, day: d, month: m, year: y, usdCopRate, btcPriceUsd, solPriceUsd, usdwBalance: null, createdAt: "" };
+  return { id, day: d, month: m, year: y, usdCopRate, btcPriceUsd, solPriceUsd, usdwBalance: null, btcBalance: null, solBalance: null, createdAt: "" };
 }
 
 describe("fifoUsdwLots (via computeSummary)", () => {

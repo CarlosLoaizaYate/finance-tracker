@@ -242,17 +242,18 @@ function usdCopRateAt(sortedSnaps: CryptoSnapshot[], dateMs: number): number {
   return (priorOrSame ?? sortedSnaps[0]).usdCopRate;
 }
 
-/** Rolls a manually-recorded USDW balance forward by any dated USDW deltas after it — purchases
- * and crypto-sale proceeds add, BTC/SOL buys subtract — so new activity shows up immediately
- * without having to re-enter your real balance every time. */
-function rollForwardUsdwBalance(
+/** Rolls a manually-recorded balance (USDW, BTC, or SOL) forward by any dated deltas after it —
+ * purchases add, sales/spends subtract — so new activity shows up immediately without having to
+ * re-enter your real balance every time. Also how staking/interest earned between check-ins
+ * surfaces: the override absorbs it, and later purchases/sales just adjust from there. */
+function rollForwardBalance(
   balance: number,
   balanceDateMs: number,
-  deltas: Array<{ date: string; usdwDelta: number }>
+  deltas: Array<{ date: string; delta: number }>
 ): number {
   const after = deltas
     .filter(d => new Date(d.date).getTime() > balanceDateMs)
-    .reduce((s, d) => s + d.usdwDelta, 0);
+    .reduce((s, d) => s + d.delta, 0);
   return balance + after;
 }
 
@@ -314,20 +315,48 @@ export function computeSummary(
   // so new activity shows up immediately, and you only need to re-enter your real balance monthly.
   const hasUsdwBalanceOverride = latestSnapshot?.usdwBalance != null;
   const usdwDeltas = [
-    ...usdwPurchases.map(p => ({ date: p.date, usdwDelta: p.usdwAmount })),
-    ...btcPurchases.map(p => ({ date: p.date, usdwDelta: -p.usdwAmount })),
-    ...solPurchases.map(p => ({ date: p.date, usdwDelta: -p.usdwAmount })),
-    ...btcSales.map(s => ({ date: s.date, usdwDelta: s.usdwReceived })),
-    ...solSales.map(s => ({ date: s.date, usdwDelta: s.usdwReceived })),
-    ...usdwSales.map(s => ({ date: s.date, usdwDelta: -s.usdwAmount })),
+    ...usdwPurchases.map(p => ({ date: p.date, delta: p.usdwAmount })),
+    ...btcPurchases.map(p => ({ date: p.date, delta: -p.usdwAmount })),
+    ...solPurchases.map(p => ({ date: p.date, delta: -p.usdwAmount })),
+    ...btcSales.map(s => ({ date: s.date, delta: s.usdwReceived })),
+    ...solSales.map(s => ({ date: s.date, delta: s.usdwReceived })),
+    ...usdwSales.map(s => ({ date: s.date, delta: -s.usdwAmount })),
   ];
   const usdwHeld = latestSnapshot?.usdwBalance != null
-    ? rollForwardUsdwBalance(
+    ? rollForwardBalance(
         latestSnapshot.usdwBalance,
         new Date(latestSnapshot.year, latestSnapshot.month - 1, latestSnapshot.day).getTime(),
         usdwDeltas
       )
     : usdwHeldDerived;
+
+  // Same override mechanism as USDW above, so staking rewards / anything not recorded as an
+  // explicit buy still shows up once you check in your wallet's real balance.
+  const hasBtcBalanceOverride = latestSnapshot?.btcBalance != null;
+  const btcDeltas = [
+    ...btcPurchases.map(p => ({ date: p.date, delta: p.btcAmount })),
+    ...btcSales.map(s => ({ date: s.date, delta: -s.btcAmount })),
+  ];
+  const btcHeld = latestSnapshot?.btcBalance != null
+    ? rollForwardBalance(
+        latestSnapshot.btcBalance,
+        new Date(latestSnapshot.year, latestSnapshot.month - 1, latestSnapshot.day).getTime(),
+        btcDeltas
+      )
+    : btcFifo.heldAmount;
+
+  const hasSolBalanceOverride = latestSnapshot?.solBalance != null;
+  const solDeltas = [
+    ...solPurchases.map(p => ({ date: p.date, delta: p.solAmount })),
+    ...solSales.map(s => ({ date: s.date, delta: -s.solAmount })),
+  ];
+  const solHeld = latestSnapshot?.solBalance != null
+    ? rollForwardBalance(
+        latestSnapshot.solBalance,
+        new Date(latestSnapshot.year, latestSnapshot.month - 1, latestSnapshot.day).getTime(),
+        solDeltas
+      )
+    : solFifo.heldAmount;
 
   const usdCopRateNow = latestSnapshot?.usdCopRate ?? avgHeldRate;
   const usdGrowthPct = avgHeldRate > 0 ? ((usdCopRateNow / avgHeldRate) - 1) * 100 : 0;
@@ -348,7 +377,7 @@ export function computeSummary(
   // so you can compare it to the current price.
   const avgBtcBuyPriceUsdw = btcFifo.heldAmount > 0 ? btcFifo.costBasisUsdwHeld / btcFifo.heldAmount : 0;
   const btcPriceUsdNow = latestSnapshot?.btcPriceUsd ?? avgBtcBuyPriceUsdw;
-  const btcValueUsd = btcFifo.heldAmount * btcPriceUsdNow;
+  const btcValueUsd = btcHeld * btcPriceUsdNow;
   const btcGrowthPct = btcFifo.costBasisUsdwHeld > 0 ? ((btcValueUsd / btcFifo.costBasisUsdwHeld) - 1) * 100 : 0;
   const btcValueCop = btcValueUsd * usdCopRateNow;
   // Gain in USD: BTC price appreciation at the latest registered price, vs. the USDW cost basis of
@@ -363,7 +392,7 @@ export function computeSummary(
   // solPriceUsd defaults to 0 on snapshots saved before a SOL price was ever entered — treat that
   // the same as "not set" (unlike BTC's price, which was always a required, real value).
   const solPriceUsdNow = latestSnapshot?.solPriceUsd ? latestSnapshot.solPriceUsd : avgSolBuyPriceUsdw;
-  const solValueUsd = solFifo.heldAmount * solPriceUsdNow;
+  const solValueUsd = solHeld * solPriceUsdNow;
   const solGrowthPct = solFifo.costBasisUsdwHeld > 0 ? ((solValueUsd / solFifo.costBasisUsdwHeld) - 1) * 100 : 0;
   const solValueCop = solValueUsd * usdCopRateNow;
   const solGainUsd = solValueUsd - solFifo.costBasisUsdwHeld;
@@ -384,7 +413,8 @@ export function computeSummary(
     usdGrowthPct,
     usdwFxEffectCop,
     usdValueCop,
-    btcHeld: btcFifo.heldAmount,
+    btcHeld,
+    hasBtcBalanceOverride,
     btcCostUsdw: btcFifo.costBasisUsdwHeld,
     btcCostBasisCop: btcFifo.costBasisCopHeld,
     avgBtcBuyPriceUsdw,
@@ -398,7 +428,8 @@ export function computeSummary(
     btcRealizedGainCop: btcFifo.realizedGainCop,
     btcTotalSoldUsdwReceived: btcFifo.totalUsdwReceived,
     btcRealizedGainCopById: btcFifo.realizedGainCopById,
-    solHeld: solFifo.heldAmount,
+    solHeld,
+    hasSolBalanceOverride,
     solCostUsdw: solFifo.costBasisUsdwHeld,
     solCostBasisCop: solFifo.costBasisCopHeld,
     avgSolBuyPriceUsdw,
@@ -468,28 +499,44 @@ export function computeCryptoValueAtMonth(
   );
 
   const usdwDeltas = [
-    ...relevantUsdw.map(p => ({ date: p.date, usdwDelta: p.usdwAmount })),
-    ...relevantBtc.map(p => ({ date: p.date, usdwDelta: -p.usdwAmount })),
-    ...relevantSol.map(p => ({ date: p.date, usdwDelta: -p.usdwAmount })),
-    ...relevantBtcSales.map(s => ({ date: s.date, usdwDelta: s.usdwReceived })),
-    ...relevantSolSales.map(s => ({ date: s.date, usdwDelta: s.usdwReceived })),
-    ...relevantUsdwSales.map(s => ({ date: s.date, usdwDelta: -s.usdwAmount })),
+    ...relevantUsdw.map(p => ({ date: p.date, delta: p.usdwAmount })),
+    ...relevantBtc.map(p => ({ date: p.date, delta: -p.usdwAmount })),
+    ...relevantSol.map(p => ({ date: p.date, delta: -p.usdwAmount })),
+    ...relevantBtcSales.map(s => ({ date: s.date, delta: s.usdwReceived })),
+    ...relevantSolSales.map(s => ({ date: s.date, delta: s.usdwReceived })),
+    ...relevantUsdwSales.map(s => ({ date: s.date, delta: -s.usdwAmount })),
   ];
   const usdwHeld = latest?.usdwBalance != null
-    ? rollForwardUsdwBalance(
+    ? rollForwardBalance(
         latest.usdwBalance,
         new Date(latest.year, latest.month - 1, latest.day).getTime(),
         usdwDeltas
       )
     : usdwHeldDerived;
 
+  const btcDeltas = [
+    ...relevantBtc.map(p => ({ date: p.date, delta: p.btcAmount })),
+    ...relevantBtcSales.map(s => ({ date: s.date, delta: -s.btcAmount })),
+  ];
+  const btcHeld = latest?.btcBalance != null
+    ? rollForwardBalance(latest.btcBalance, new Date(latest.year, latest.month - 1, latest.day).getTime(), btcDeltas)
+    : btcFifo.heldAmount;
+
+  const solDeltas = [
+    ...relevantSol.map(p => ({ date: p.date, delta: p.solAmount })),
+    ...relevantSolSales.map(s => ({ date: s.date, delta: -s.solAmount })),
+  ];
+  const solHeld = latest?.solBalance != null
+    ? rollForwardBalance(latest.solBalance, new Date(latest.year, latest.month - 1, latest.day).getTime(), solDeltas)
+    : solFifo.heldAmount;
+
   const usdwValue = latest ? usdwHeld * latest.usdCopRate : usdwHeld * avgHeldRate;
   const btcValue = latest && latest.btcPriceUsd > 0
-    ? btcFifo.heldAmount * latest.btcPriceUsd * latest.usdCopRate
+    ? btcHeld * latest.btcPriceUsd * latest.usdCopRate
     : btcFifo.costBasisCopHeld;
   // Same "0 means not set" fallback as solPriceUsdNow above.
   const solValue = latest && latest.solPriceUsd > 0
-    ? solFifo.heldAmount * latest.solPriceUsd * latest.usdCopRate
+    ? solHeld * latest.solPriceUsd * latest.usdCopRate
     : solFifo.costBasisCopHeld;
   return { invested, value: usdwValue + btcValue + solValue, usdwValue, btcValue, solValue };
 }
@@ -740,7 +787,12 @@ export default function CryptoTab() {
           )}
         </div>
         <div style={card}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>{t("crypto.btcTitle")}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>
+            {t("crypto.btcTitle")}
+            {summary.hasBtcBalanceOverride && (
+              <span style={{ fontSize: 11, fontWeight: 400, color: "#9ca3af", marginLeft: 6 }}>{t("crypto.manualBalanceNote")}</span>
+            )}
+          </div>
           <StatRow label={t("crypto.held")} value={<Money amount={summary.btcHeld} currency="BTC" />} />
           {cryptoView === "cop" ? (
             <>
@@ -765,7 +817,7 @@ export default function CryptoTab() {
             <>
               <StatRow
                 label={t("crypto.gainLossCop")}
-                value={summary.btcCostUsdw > 0
+                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
                   ? <>{summary.btcGainCop >= 0 ? "+" : ""}<Money amount={summary.btcGainCop} /></>
                   : "—"}
                 valueColor={summary.btcGainCop >= 0 ? "#059669" : "#dc2626"}
@@ -782,7 +834,7 @@ export default function CryptoTab() {
               </div>
               <StatRow
                 label={t("crypto.netIfSold")}
-                value={summary.btcCostUsdw > 0
+                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
                   ? <>{btcNetIfSoldCop >= 0 ? "+" : ""}<Money amount={btcNetIfSoldCop} /> ({btcNetIfSoldPct >= 0 ? "+" : ""}{btcNetIfSoldPct.toFixed(2)}%)</>
                   : "—"}
                 valueColor={btcNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
@@ -792,14 +844,14 @@ export default function CryptoTab() {
             <>
               <StatRow
                 label={t("crypto.gainLossUsd")}
-                value={summary.btcCostUsdw > 0
+                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
                   ? <>{summary.btcGainUsd >= 0 ? "+" : ""}<Money amount={summary.btcGainUsd} currency="USD" /></>
                   : "—"}
                 valueColor={summary.btcGainUsd >= 0 ? "#059669" : "#dc2626"}
               />
               <StatRow
                 label={t("crypto.netIfSoldUsd")}
-                value={summary.btcCostUsdw > 0
+                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
                   ? <>{btcNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={btcNetIfSoldUsd} currency="USD" /> ({btcNetIfSoldUsdPct >= 0 ? "+" : ""}{btcNetIfSoldUsdPct.toFixed(2)}%)</>
                   : "—"}
                 valueColor={btcNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
@@ -834,7 +886,12 @@ export default function CryptoTab() {
           )}
         </div>
         <div style={card}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>{t("crypto.solTitle")}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>
+            {t("crypto.solTitle")}
+            {summary.hasSolBalanceOverride && (
+              <span style={{ fontSize: 11, fontWeight: 400, color: "#9ca3af", marginLeft: 6 }}>{t("crypto.manualBalanceNote")}</span>
+            )}
+          </div>
           <StatRow label={t("crypto.held")} value={<Money amount={summary.solHeld} currency="SOL" />} />
           {cryptoView === "cop" ? (
             <>
@@ -859,7 +916,7 @@ export default function CryptoTab() {
             <>
               <StatRow
                 label={t("crypto.gainLossCop")}
-                value={summary.solCostUsdw > 0
+                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
                   ? <>{summary.solGainCop >= 0 ? "+" : ""}<Money amount={summary.solGainCop} /></>
                   : "—"}
                 valueColor={summary.solGainCop >= 0 ? "#059669" : "#dc2626"}
@@ -876,7 +933,7 @@ export default function CryptoTab() {
               </div>
               <StatRow
                 label={t("crypto.netIfSold")}
-                value={summary.solCostUsdw > 0
+                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
                   ? <>{solNetIfSoldCop >= 0 ? "+" : ""}<Money amount={solNetIfSoldCop} /> ({solNetIfSoldPct >= 0 ? "+" : ""}{solNetIfSoldPct.toFixed(2)}%)</>
                   : "—"}
                 valueColor={solNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
@@ -886,14 +943,14 @@ export default function CryptoTab() {
             <>
               <StatRow
                 label={t("crypto.gainLossUsd")}
-                value={summary.solCostUsdw > 0
+                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
                   ? <>{summary.solGainUsd >= 0 ? "+" : ""}<Money amount={summary.solGainUsd} currency="USD" /></>
                   : "—"}
                 valueColor={summary.solGainUsd >= 0 ? "#059669" : "#dc2626"}
               />
               <StatRow
                 label={t("crypto.netIfSoldUsd")}
-                value={summary.solCostUsdw > 0
+                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
                   ? <>{solNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={solNetIfSoldUsd} currency="USD" /> ({solNetIfSoldUsdPct >= 0 ? "+" : ""}{solNetIfSoldUsdPct.toFixed(2)}%)</>
                   : "—"}
                 valueColor={solNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
@@ -960,7 +1017,7 @@ export default function CryptoTab() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdCop"), t("crypto.colBtcUsd"), t("crypto.colSolUsd"), t("crypto.colUsdwBalance"), ""].map(h => (
+                  {[t("crypto.colDate"), t("crypto.colUsdCop"), t("crypto.colBtcUsd"), t("crypto.colSolUsd"), t("crypto.colUsdwBalance"), t("crypto.colBtcBalance"), t("crypto.colSolBalance"), ""].map(h => (
                     <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
@@ -973,6 +1030,8 @@ export default function CryptoTab() {
                     <td style={{ padding: "7px 10px" }}>{<Money amount={s.btcPriceUsd} currency="USD" />}</td>
                     <td style={{ padding: "7px 10px" }}>{<Money amount={s.solPriceUsd} currency="USD" />}</td>
                     <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.usdwBalance != null ? <Money amount={s.usdwBalance} currency="USDW" /> : "—"}</td>
+                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.btcBalance != null ? <Money amount={s.btcBalance} currency="BTC" /> : "—"}</td>
+                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.solBalance != null ? <Money amount={s.solBalance} currency="SOL" /> : "—"}</td>
                     <td style={{ padding: "7px 10px", textAlign: "right" }}>
                       <button
                         onClick={() => deleteSnapMut.mutate({ day: s.day, month: s.month, year: s.year })}
@@ -2103,7 +2162,7 @@ function SolSaleForm({ onSave, onCancel, loading, availableSol, commissionRate }
 }
 
 function SnapshotForm({ onSave, onCancel, loading }: {
-  onSave: (data: { day: number; month: number; year: number; usdCopRate: number; btcPriceUsd: number; solPriceUsd: number; usdwBalance?: number }) => void;
+  onSave: (data: { day: number; month: number; year: number; usdCopRate: number; btcPriceUsd: number; solPriceUsd: number; usdwBalance?: number; btcBalance?: number; solBalance?: number }) => void;
   onCancel: () => void;
   loading: boolean;
 }) {
@@ -2113,6 +2172,8 @@ function SnapshotForm({ onSave, onCancel, loading }: {
   const [btcPriceUsd, setBtcPriceUsd] = useState("");
   const [solPriceUsd, setSolPriceUsd] = useState("");
   const [usdwBalance, setUsdwBalance] = useState("");
+  const [btcBalance, setBtcBalance] = useState("");
+  const [solBalance, setSolBalance] = useState("");
 
   function handleSubmit() {
     const rate = parse(usdCopRate);
@@ -2121,12 +2182,14 @@ function SnapshotForm({ onSave, onCancel, loading }: {
     if (!date || !rate || !btcPrice) return;
     const [y, m, d] = date.split("-").map(Number);
     const balance = usdwBalance.trim() ? Number(usdwBalance) : undefined;
-    onSave({ day: d, month: m, year: y, usdCopRate: rate, btcPriceUsd: btcPrice, solPriceUsd: solPrice, usdwBalance: balance });
+    const btcBal = btcBalance.trim() ? Number(btcBalance) : undefined;
+    const solBal = solBalance.trim() ? Number(solBalance) : undefined;
+    onSave({ day: d, month: m, year: y, usdCopRate: rate, btcPriceUsd: btcPrice, solPriceUsd: solPrice, usdwBalance: balance, btcBalance: btcBal, solBalance: solBal });
   }
 
   return (
     <div style={{ borderTop: "1px solid #e5e7eb", paddingTop: 12 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr", gap: 12, marginBottom: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 12 }}>
         <div>
           <span style={label}>{t("crypto.colDate")}</span>
           <input style={input} type="date" value={date} onChange={e => setDate(e.target.value)} />
@@ -2147,6 +2210,14 @@ function SnapshotForm({ onSave, onCancel, loading }: {
         <div>
           <span style={label}>{t("crypto.colUsdwBalance")} <span style={{ color: "#9ca3af" }}>{t("crypto.usdwBalanceNote")}</span></span>
           <input style={input} type="number" step="any" placeholder={t("crypto.placeholderUsdwBalance")} value={usdwBalance} onChange={e => setUsdwBalance(e.target.value)} />
+        </div>
+        <div>
+          <span style={label}>{t("crypto.colBtcBalance")} <span style={{ color: "#9ca3af" }}>{t("crypto.usdwBalanceNote")}</span></span>
+          <input style={input} type="number" step="any" placeholder={t("crypto.placeholderBtcBalance")} value={btcBalance} onChange={e => setBtcBalance(e.target.value)} />
+        </div>
+        <div>
+          <span style={label}>{t("crypto.colSolBalance")} <span style={{ color: "#9ca3af" }}>{t("crypto.usdwBalanceNote")}</span></span>
+          <input style={input} type="number" step="any" placeholder={t("crypto.placeholderSolBalance")} value={solBalance} onChange={e => setSolBalance(e.target.value)} />
         </div>
       </div>
       <div style={{ display: "flex", gap: 8 }}>

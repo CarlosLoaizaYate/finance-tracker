@@ -66,6 +66,8 @@ export const cryptoEn = {
   colBtcUsd: "BTC (USD)",
   colSolUsd: "SOL (USD)",
   colUsdwBalance: "USDW balance",
+  colBtcBalance: "BTC balance",
+  colSolBalance: "SOL balance",
 
   usdwPurchasesTitle: "USDW purchases (COP → USDW)",
   usdwSalesTitle: "USDW sales/spends (USDW → COP)",
@@ -120,6 +122,8 @@ export const cryptoEn = {
   placeholderSolReceived: "0.85",
   placeholderUsdCopRate: "4.100,50",
   placeholderUsdwBalance: "e.g. 121.35",
+  placeholderBtcBalance: "e.g. 0.02285467",
+  placeholderSolBalance: "e.g. 8.4344",
 };
 
 export const cryptoEs: typeof cryptoEn = {
@@ -190,6 +194,8 @@ export const cryptoEs: typeof cryptoEn = {
   colBtcUsd: "BTC (USD)",
   colSolUsd: "SOL (USD)",
   colUsdwBalance: "Balance USDW",
+  colBtcBalance: "Balance BTC",
+  colSolBalance: "Balance SOL",
 
   usdwPurchasesTitle: "Compras de USDW (COP → USDW)",
   usdwSalesTitle: "Ventas/gastos de USDW (USDW → COP)",
@@ -244,4 +250,6 @@ export const cryptoEs: typeof cryptoEn = {
   placeholderSolReceived: "0.85",
   placeholderUsdCopRate: "4.100,50",
   placeholderUsdwBalance: "ej. 121.35",
+  placeholderBtcBalance: "ej. 0.02285467",
+  placeholderSolBalance: "ej. 8.4344",
 };
