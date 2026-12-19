@@ -12,6 +12,7 @@ import {
   type MortgagePayment,
 } from "@/hooks/use-finance-data";
 import { formatCopInput, parse, fmtMoney } from "@/lib/formatters";
+import type { ParsedMortgageStatement } from "@/lib/parse-davivienda-statement";
 import Money from "@/components/ui/money";
 import Kpi from "@/components/ui/kpi";
 import EditableCell from "@/components/ui/editable-cell";
@@ -383,6 +384,7 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
   const updatePaymentMut = useUpdateMortgagePayment();
   const deletePaymentMut = useDeleteMortgagePayment();
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [importedValues, setImportedValues] = useState<ParsedMortgageStatement | null>(null);
 
   const summary = computeMortgageSummary(mortgage);
   const payoffDate = addMonths(mortgage.startDate, mortgage.termMonths);
@@ -595,14 +597,22 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
       <div style={{ borderTop: "1px solid #f3f4f6", marginTop: 12, paddingTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: showPaymentForm ? 12 : 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#374151" }}>{t("debts.payments")}</div>
-          {!showPaymentForm && <button onClick={() => setShowPaymentForm(true)} style={btn()}>{t("debts.addPayment")}</button>}
+          {!showPaymentForm && (
+            <div style={{ display: "flex", gap: 8 }}>
+              <ImportStatementButton
+                onParsed={values => { setImportedValues(values); setShowPaymentForm(true); }}
+              />
+              <button onClick={() => setShowPaymentForm(true)} style={btn()}>{t("debts.addPayment")}</button>
+            </div>
+          )}
         </div>
 
         {showPaymentForm && (
           <PaymentForm
             lastPayment={sortedPayments.length > 0 ? sortedPayments[sortedPayments.length - 1] : null}
-            onSave={data => { addPaymentMut.mutate({ mortgageId: mortgage.id, ...data }); setShowPaymentForm(false); }}
-            onCancel={() => setShowPaymentForm(false)}
+            initialValues={importedValues ?? undefined}
+            onSave={data => { addPaymentMut.mutate({ mortgageId: mortgage.id, ...data }); setShowPaymentForm(false); setImportedValues(null); }}
+            onCancel={() => { setShowPaymentForm(false); setImportedValues(null); }}
             loading={addPaymentMut.isPending}
           />
         )}
@@ -1071,22 +1081,74 @@ function NewMortgageForm({ onSave, onCancel, loading }: {
   );
 }
 
-function PaymentForm({ lastPayment, onSave, onCancel, loading }: {
+/** Uploads a Davivienda monthly mortgage statement (PDF) and, once parsed server-side,
+ * hands the extracted fields to the caller — which opens PaymentForm pre-filled with them
+ * so the user reviews/edits before saving, same as a manual entry. */
+function ImportStatementButton({ onParsed }: { onParsed: (values: ParsedMortgageStatement) => void }) {
+  const { t } = useTranslation();
+  const [loading, setLoading] = useState(false);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/mortgages/parse-statement", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error ?? t("debts.importStatementFailed"));
+        return;
+      }
+      onParsed(data as ParsedMortgageStatement);
+    } catch {
+      alert(t("debts.importStatementFailed"));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <label style={{ ...ghost, display: "inline-flex", alignItems: "center", cursor: loading ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}>
+      {loading ? t("debts.importingStatement") : t("debts.importStatement")}
+      <input type="file" accept="application/pdf" onChange={handleFile} disabled={loading} style={{ display: "none" }} />
+    </label>
+  );
+}
+
+function PaymentForm({ lastPayment, initialValues, onSave, onCancel, loading }: {
   lastPayment?: MortgagePayment | null;
+  /** Pre-fills the form from a parsed bank statement (see ImportStatementButton) instead of
+   * the defaults derived from the last payment — still fully editable before saving. */
+  initialValues?: ParsedMortgageStatement;
   onSave: (data: { date: string; principalPaid: number; interestPaid: number; interestCovered: number; insurancePaid: number; realBalance?: number; realBalanceDate?: string; isExtra: boolean; notes?: string }) => void;
   onCancel: () => void;
   loading: boolean;
 }) {
   const { t } = useTranslation();
-  const [date, setDate] = useState(todayInput());
+  const [date, setDate] = useState(initialValues?.realBalanceDate ?? todayInput());
   const [isExtra, setIsExtra] = useState(false);
-  const [principalPaid, setPrincipalPaid] = useState(lastPayment ? formatCopInput(String(lastPayment.principalPaid)) : "");
-  const [interestPaid, setInterestPaid] = useState(lastPayment ? formatCopInput(String(lastPayment.interestPaid)) : "0");
-  const [interestCovered, setInterestCovered] = useState(lastPayment ? formatCopInput(String(lastPayment.interestCovered)) : "0");
-  const [insurancePaid, setInsurancePaid] = useState(lastPayment ? formatCopInput(String(lastPayment.insurancePaid)) : "0");
-  const [realBalance, setRealBalance] = useState("");
-  const [realBalanceDate, setRealBalanceDate] = useState("");
-  const [notes, setNotes] = useState("");
+  const [principalPaid, setPrincipalPaid] = useState(
+    initialValues ? formatCopInput(String(initialValues.principalPaid))
+      : lastPayment ? formatCopInput(String(lastPayment.principalPaid)) : ""
+  );
+  const [interestPaid, setInterestPaid] = useState(
+    initialValues ? formatCopInput(String(initialValues.interestPaid))
+      : lastPayment ? formatCopInput(String(lastPayment.interestPaid)) : "0"
+  );
+  const [interestCovered, setInterestCovered] = useState(
+    initialValues ? formatCopInput(String(initialValues.interestCovered))
+      : lastPayment ? formatCopInput(String(lastPayment.interestCovered)) : "0"
+  );
+  const [insurancePaid, setInsurancePaid] = useState(
+    initialValues ? formatCopInput(String(initialValues.insurancePaid))
+      : lastPayment ? formatCopInput(String(lastPayment.insurancePaid)) : "0"
+  );
+  const [realBalance, setRealBalance] = useState(initialValues ? formatCopInput(String(initialValues.realBalance)) : "");
+  const [realBalanceDate, setRealBalanceDate] = useState(initialValues?.realBalanceDate ?? "");
+  const [notes, setNotes] = useState(initialValues ? t("debts.importedFromStatementNote") : "");
 
   function handleSubmit() {
     const p = parse(principalPaid);
