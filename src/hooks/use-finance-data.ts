@@ -1088,6 +1088,12 @@ export function useDeleteSolSale() {
   });
 }
 
+export function useFetchLiveCryptoRates() {
+  return useMutation({
+    mutationFn: () => get<{ btcPriceUsd: number; solPriceUsd: number; usdCopRate: number }>("/api/crypto/live-rates"),
+  });
+}
+
 export function useCryptoSnapshots() {
   return useQuery<CryptoSnapshot[]>({
     queryKey: ["crypto-snapshots"],

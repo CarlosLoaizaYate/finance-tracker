@@ -73,6 +73,9 @@ export const cryptoEn = {
   importReceiptFailed: "Couldn't read that receipt. Make sure it's a Wenia \"Transacción exitosa\" screenshot.",
   importReceiptDuplicate: "Already imported — this receipt number is already recorded.",
   importReceiptSaved: "Saved",
+  fetchLiveRates: "🔄 Fetch live prices",
+  fetchingLiveRates: "Fetching…",
+  fetchLiveRatesFailed: "Couldn't fetch live prices. Try again in a moment.",
 
   usdwPurchasesTitle: "USDW purchases (COP → USDW)",
   usdwSalesTitle: "USDW sales/spends (USDW → COP)",
@@ -206,6 +209,9 @@ export const cryptoEs: typeof cryptoEn = {
   importReceiptFailed: "No se pudo leer ese comprobante. Verifica que sea una captura de \"Transacción exitosa\" de Wenia.",
   importReceiptDuplicate: "Ya importado — este número de comprobante ya está registrado.",
   importReceiptSaved: "Guardado",
+  fetchLiveRates: "🔄 Actualizar precios",
+  fetchingLiveRates: "Consultando…",
+  fetchLiveRatesFailed: "No se pudieron obtener los precios en vivo. Intenta de nuevo en un momento.",
 
   usdwPurchasesTitle: "Compras de USDW (COP → USDW)",
   usdwSalesTitle: "Ventas/gastos de USDW (USDW → COP)",

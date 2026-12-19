@@ -22,6 +22,7 @@ import {
   useDeleteSolSale,
   useCryptoSnapshots,
   useUpsertCryptoSnapshot,
+  useFetchLiveCryptoRates,
   useDeleteCryptoSnapshot,
   useCryptoSettings,
   useUpdateCryptoSellCommission,
@@ -2328,6 +2329,17 @@ function SnapshotForm({ onSave, onCancel, loading }: {
   const [usdwBalance, setUsdwBalance] = useState("");
   const [btcBalance, setBtcBalance] = useState("");
   const [solBalance, setSolBalance] = useState("");
+  const fetchLiveRatesMut = useFetchLiveCryptoRates();
+
+  function handleFetchLiveRates() {
+    fetchLiveRatesMut.mutate(undefined, {
+      onSuccess: data => {
+        setUsdCopRate(formatCopInput(String(data.usdCopRate).replace(".", ",")));
+        setBtcPriceUsd(String(data.btcPriceUsd));
+        setSolPriceUsd(String(data.solPriceUsd));
+      },
+    });
+  }
 
   function handleSubmit() {
     const rate = parse(usdCopRate);
@@ -2343,6 +2355,14 @@ function SnapshotForm({ onSave, onCancel, loading }: {
 
   return (
     <div style={{ borderTop: "1px solid #e5e7eb", paddingTop: 12 }}>
+      <div style={{ marginBottom: 12 }}>
+        <button onClick={handleFetchLiveRates} style={ghost} disabled={fetchLiveRatesMut.isPending}>
+          {fetchLiveRatesMut.isPending ? t("crypto.fetchingLiveRates") : t("crypto.fetchLiveRates")}
+        </button>
+        {fetchLiveRatesMut.isError && (
+          <div style={{ color: "#dc2626", fontSize: 12, marginTop: 6 }}>{t("crypto.fetchLiveRatesFailed")}</div>
+        )}
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 12 }}>
         <div>
           <span style={label}>{t("crypto.colDate")}</span>
