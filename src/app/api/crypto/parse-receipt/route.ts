@@ -29,23 +29,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // A direct USDW spend has no price of its own on the receipt — value it at today's rate
-    // (rather than whatever was last saved in a snapshot) and hand it off as an ordinary usdw-sale.
-    if (parsed.kind === "usdw-spend") {
+    // A direct USDW spend, or a "Compraste X USDW" purchase with no COP amount at all, has no
+    // price of its own on the receipt — value it at today's rate (rather than whatever was last
+    // saved in a snapshot) and hand it off as an ordinary usdw-sale/usdw-purchase.
+    if (parsed.kind === "usdw-spend" || parsed.kind === "usdw-buy-nocop") {
       const liveRate = await fetchLiveUsdCopRate();
       if (liveRate == null) {
         return NextResponse.json(
-          { error: "No se pudo obtener la tasa USD/COP en vivo para valorizar este gasto. Intenta de nuevo en un momento." },
+          { error: "No se pudo obtener la tasa USD/COP en vivo para valorizar esta transacción. Intenta de nuevo en un momento." },
           { status: 502 }
         );
       }
+      if (parsed.kind === "usdw-spend") {
+        return NextResponse.json({
+          kind: "usdw-sale",
+          date: parsed.date,
+          receiptNumber: parsed.receiptNumber,
+          usdwAmount: parsed.usdwAmount,
+          commissionCop: 0,
+          copReceived: Math.round(parsed.usdwAmount * liveRate),
+          estimated: true,
+        });
+      }
       return NextResponse.json({
-        kind: "usdw-sale",
+        kind: "usdw-purchase",
         date: parsed.date,
         receiptNumber: parsed.receiptNumber,
+        copAmount: Math.round(parsed.usdwAmount * liveRate) + parsed.commissionCop,
+        commissionCop: parsed.commissionCop,
         usdwAmount: parsed.usdwAmount,
-        commissionCop: 0,
-        copReceived: Math.round(parsed.usdwAmount * liveRate),
         estimated: true,
       });
     }

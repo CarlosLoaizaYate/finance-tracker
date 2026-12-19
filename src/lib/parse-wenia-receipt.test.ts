@@ -60,7 +60,31 @@ N?* de tarjeta *7016
 Mostrar menos 7
 `;
 
+// Real OCR output from a plain USDW-purchase receipt ("Compraste X USDW", no COP amount at all).
+const USDW_BUY_NOCOP = `
+Transacción exitosa
+Comprobante N* 594542
+14/12/2026 5:49 PM
+Compraste
+84,8101 USDW
+
+Datos de la transacción
+Comisión 0 COP
+Monto total 84,8101 USDW
+`;
+
 describe("parseWeniaReceipt", () => {
+  it("parses a plain USDW purchase receipt with no COP amount", () => {
+    const result = parseWeniaReceipt(USDW_BUY_NOCOP);
+    expect(result).toEqual({
+      kind: "usdw-buy-nocop",
+      date: "2026-12-14",
+      receiptNumber: "594542",
+      usdwAmount: 84.8101,
+      commissionCop: 0,
+    });
+  });
+
   it("parses a Wenia Card purchase (direct USDW spend) receipt", () => {
     const result = parseWeniaReceipt(CARD_PURCHASE);
     expect(result).toEqual({

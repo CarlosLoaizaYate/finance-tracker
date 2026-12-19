@@ -1595,9 +1595,10 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
       case "btc-sale": return t("crypto.btcSalesTitle");
       case "sol-purchase": return t("crypto.solExchangesTitle");
       case "sol-sale": return t("crypto.solSalesTitle");
-      // The API always resolves "usdw-spend" into a "usdw-sale" before responding — this case
-      // only exists to satisfy the shared type, never actually renders.
+      // The API always resolves "usdw-spend"/"usdw-buy-nocop" into a "usdw-sale"/"usdw-purchase"
+      // before responding — these cases only exist to satisfy the shared type, never actually render.
       case "usdw-spend": return t("crypto.usdwSalesTitle");
+      case "usdw-buy-nocop": return t("crypto.usdwPurchasesTitle");
     }
   }
 
@@ -1610,6 +1611,7 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
       case "sol-purchase": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW → ${p.solAmount} SOL @ ${p.solPriceUsdw}`;
       case "sol-sale": return `${fmtDate(p.date)} · ${p.solAmount} SOL → ${p.usdwReceived} USDW @ ${p.solPriceUsdw}`;
       case "usdw-spend": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW`;
+      case "usdw-buy-nocop": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW`;
     }
   }
 
@@ -1633,13 +1635,13 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
                     <>
                       <span style={{ fontWeight: 600, color: "#374151" }}>{kindLabel(row.parsed.kind)}</span>
                       <span style={{ color: "#6b7280" }}> · {summaryLine(row.parsed)}</span>
-                      {row.parsed.kind === "usdw-sale" && row.parsed.estimated && row.status === "ready" && (
+                      {(row.parsed.kind === "usdw-sale" || row.parsed.kind === "usdw-purchase") && row.parsed.estimated && row.status === "ready" && (
                         <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
                           <span style={{ color: "#d97706", fontSize: 11 }}>{t("crypto.importReceiptEstimatedRate")}</span>
                           <input
                             style={{ ...input, width: 120, padding: "3px 6px" }}
                             type="number" step="any"
-                            value={row.copOverride ?? String(row.parsed.copReceived)}
+                            value={row.copOverride ?? String(row.parsed.kind === "usdw-sale" ? row.parsed.copReceived : row.parsed.copAmount)}
                             onChange={e => setRows(prev => prev.map(r => r.id === row.id ? { ...r, copOverride: e.target.value } : r))}
                           />
                         </div>
@@ -1656,9 +1658,11 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
                     <button
                       onClick={() => {
                         const parsed = row.parsed!;
-                        const toSave = parsed.kind === "usdw-sale" && row.copOverride
-                          ? { ...parsed, copReceived: Number(row.copOverride) || parsed.copReceived }
-                          : parsed;
+                        let toSave = parsed;
+                        if (row.copOverride) {
+                          if (parsed.kind === "usdw-sale") toSave = { ...parsed, copReceived: Number(row.copOverride) || parsed.copReceived };
+                          else if (parsed.kind === "usdw-purchase") toSave = { ...parsed, copAmount: Number(row.copOverride) || parsed.copAmount };
+                        }
                         onSave(toSave);
                         setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r));
                       }}

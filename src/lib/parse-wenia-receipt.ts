@@ -10,10 +10,11 @@
 import { parse } from "./formatters";
 
 export type ParsedWeniaReceipt =
-  | { kind: "usdw-purchase"; date: string; receiptNumber: string; copAmount: number; commissionCop: number; usdwAmount: number }
-  // `estimated` is set when copReceived came from a live rate fetched at import time rather than
-  // a value printed on the receipt itself (see "usdw-spend" below) — the UI lets you correct it if
-  // you're importing well after the fact, when today's rate no longer reflects that date's.
+  // `estimated` is set when copAmount/copReceived came from a live rate fetched at import time
+  // rather than a value printed on the receipt itself (see "usdw-spend"/"usdw-buy-nocop" below) —
+  // the UI lets you correct it if you're importing well after the fact, when today's rate no
+  // longer reflects that date's.
+  | { kind: "usdw-purchase"; date: string; receiptNumber: string; copAmount: number; commissionCop: number; usdwAmount: number; estimated?: boolean }
   | { kind: "usdw-sale"; date: string; receiptNumber: string; usdwAmount: number; commissionCop: number; copReceived: number; estimated?: boolean }
   | { kind: "btc-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; btcPriceUsdw: number; btcAmount: number }
   | { kind: "btc-sale"; date: string; receiptNumber: string; btcAmount: number; commissionUsdw: number; btcPriceUsdw: number; usdwReceived: number }
@@ -22,7 +23,10 @@ export type ParsedWeniaReceipt =
   // A direct USDW spend (e.g. paying for a Wenia Card top-up) — no asset is received in exchange,
   // so unlike the others there's no price on the receipt to value it with. The API route resolves
   // this into a usdw-sale using a live USD/COP rate before it reaches the client.
-  | { kind: "usdw-spend"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number };
+  | { kind: "usdw-spend"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number }
+  // A USDW purchase receipt that only shows "Compraste X USDW" / "Comisión 0 COP" — no COP amount
+  // at all. The API route resolves this into a usdw-purchase the same way as usdw-spend above.
+  | { kind: "usdw-buy-nocop"; date: string; receiptNumber: string; usdwAmount: number; commissionCop: number };
 
 interface AmountMatch { amount: number; symbol: string }
 
@@ -59,6 +63,14 @@ export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {
     const spent = amountAfter(text, "Monto vendido") ?? amountAfter(text, "Criptoactivos usados");
     if (!spent) return null;
     return { kind: "usdw-spend", date, receiptNumber, usdwAmount: spent.amount, commissionUsdw: commissionIn("USDW") };
+  }
+
+  // A plain "Compraste X USDW" receipt (no "Recibiste"/"Monto de origen"/"Precio" at all) — a
+  // simpler USDW-purchase layout that never shows the COP amount paid.
+  if (/^Compraste$/im.test(text)) {
+    const bought = amountAfter(text, "Monto total") ?? amountAfter(text, "Compraste");
+    if (!bought) return null;
+    return { kind: "usdw-buy-nocop", date, receiptNumber, usdwAmount: bought.amount, commissionCop: commissionIn("COP") };
   }
 
   // "Recibiste" is sometimes on its own line before the amount (vs. "Monto de destino", which is
