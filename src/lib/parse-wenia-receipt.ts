@@ -11,7 +11,10 @@ import { parse } from "./formatters";
 
 export type ParsedWeniaReceipt =
   | { kind: "usdw-purchase"; date: string; receiptNumber: string; copAmount: number; commissionCop: number; usdwAmount: number }
-  | { kind: "usdw-sale"; date: string; receiptNumber: string; usdwAmount: number; commissionCop: number; copReceived: number }
+  // `estimated` is set when copReceived came from a live rate fetched at import time rather than
+  // a value printed on the receipt itself (see "usdw-spend" below) — the UI lets you correct it if
+  // you're importing well after the fact, when today's rate no longer reflects that date's.
+  | { kind: "usdw-sale"; date: string; receiptNumber: string; usdwAmount: number; commissionCop: number; copReceived: number; estimated?: boolean }
   | { kind: "btc-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; btcPriceUsdw: number; btcAmount: number }
   | { kind: "btc-sale"; date: string; receiptNumber: string; btcAmount: number; commissionUsdw: number; btcPriceUsdw: number; usdwReceived: number }
   | { kind: "sol-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; solPriceUsdw: number; solAmount: number }

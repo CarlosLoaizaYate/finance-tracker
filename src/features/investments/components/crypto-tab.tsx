@@ -1546,6 +1546,9 @@ interface ReceiptRow {
   status: ReceiptRowStatus;
   parsed?: ParsedWeniaReceipt;
   error?: string;
+  // Lets you correct a `copReceived` valued at today's live rate (see "estimated" on
+  // ParsedWeniaReceipt) before saving, e.g. when importing a receipt well after the fact.
+  copOverride?: string;
 }
 
 /** Lets you photograph a Wenia "Transacción exitosa" receipt instead of typing the purchase/sale
@@ -1630,6 +1633,17 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
                     <>
                       <span style={{ fontWeight: 600, color: "#374151" }}>{kindLabel(row.parsed.kind)}</span>
                       <span style={{ color: "#6b7280" }}> · {summaryLine(row.parsed)}</span>
+                      {row.parsed.kind === "usdw-sale" && row.parsed.estimated && row.status === "ready" && (
+                        <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+                          <span style={{ color: "#d97706", fontSize: 11 }}>{t("crypto.importReceiptEstimatedRate")}</span>
+                          <input
+                            style={{ ...input, width: 120, padding: "3px 6px" }}
+                            type="number" step="any"
+                            value={row.copOverride ?? String(row.parsed.copReceived)}
+                            onChange={e => setRows(prev => prev.map(r => r.id === row.id ? { ...r, copOverride: e.target.value } : r))}
+                          />
+                        </div>
+                      )}
                       {duplicate && row.status === "ready" && (
                         <div style={{ color: "#d97706", fontSize: 11 }}>{t("crypto.importReceiptDuplicate")}</div>
                       )}
@@ -1640,7 +1654,14 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
                 <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                   {row.status === "ready" && (
                     <button
-                      onClick={() => { onSave(row.parsed!); setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r)); }}
+                      onClick={() => {
+                        const parsed = row.parsed!;
+                        const toSave = parsed.kind === "usdw-sale" && row.copOverride
+                          ? { ...parsed, copReceived: Number(row.copOverride) || parsed.copReceived }
+                          : parsed;
+                        onSave(toSave);
+                        setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r));
+                      }}
                       style={{ ...btn(), opacity: duplicate ? 0.5 : 1 }}
                       disabled={duplicate}
                     >{t("crypto.save")}</button>

@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
         usdwAmount: parsed.usdwAmount,
         commissionCop: 0,
         copReceived: Math.round(parsed.usdwAmount * liveRate),
+        estimated: true,
       });
     }
 
