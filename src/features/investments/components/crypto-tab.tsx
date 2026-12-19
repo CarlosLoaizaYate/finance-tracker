@@ -39,6 +39,7 @@ import {
   type UsdwSale,
   type CryptoSnapshot,
 } from "@/hooks/use-finance-data";
+import type { ParsedWeniaReceipt } from "@/lib/parse-wenia-receipt";
 import EditableCell from "@/components/ui/editable-cell";
 import Money from "@/components/ui/money";
 import { formatCopInput, parse } from "@/lib/formatters";
@@ -637,8 +638,45 @@ export default function CryptoTab() {
   const [showSnapForm, setShowSnapForm] = useState(false);
   const [cryptoView, setCryptoView] = useState<"cop" | "usd">("cop");
 
+  // Every purchase/sale imported from a Wenia receipt gets "Wenia #<receiptNumber>" in its notes
+  // — this set lets the import button warn before saving the same screenshot twice.
+  const existingReceiptNumbers = useMemo(() => {
+    const all = [...usdwPurchases, ...usdwSales, ...btcPurchases, ...solPurchases, ...btcSales, ...solSales];
+    const numbers = new Set<string>();
+    for (const row of all) {
+      const m = row.notes.match(/Wenia #(\d+)/);
+      if (m) numbers.add(m[1]);
+    }
+    return numbers;
+  }, [usdwPurchases, usdwSales, btcPurchases, solPurchases, btcSales, solSales]);
+
+  function handleReceiptSave(parsed: ParsedWeniaReceipt) {
+    const notes = `Wenia #${parsed.receiptNumber}`;
+    switch (parsed.kind) {
+      case "usdw-purchase":
+        addUsdwMut.mutate({ date: parsed.date, copAmount: parsed.copAmount, commissionCop: parsed.commissionCop, usdwAmount: parsed.usdwAmount, notes });
+        break;
+      case "usdw-sale":
+        addUsdwSaleMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionCop: parsed.commissionCop, copReceived: parsed.copReceived, notes });
+        break;
+      case "btc-purchase":
+        addBtcMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionUsdw: parsed.commissionUsdw, btcPriceUsdw: parsed.btcPriceUsdw, btcAmount: parsed.btcAmount, notes });
+        break;
+      case "btc-sale":
+        addBtcSaleMut.mutate({ date: parsed.date, btcAmount: parsed.btcAmount, commissionUsdw: parsed.commissionUsdw, btcPriceUsdw: parsed.btcPriceUsdw, usdwReceived: parsed.usdwReceived, notes });
+        break;
+      case "sol-purchase":
+        addSolMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionUsdw: parsed.commissionUsdw, solPriceUsdw: parsed.solPriceUsdw, solAmount: parsed.solAmount, notes });
+        break;
+      case "sol-sale":
+        addSolSaleMut.mutate({ date: parsed.date, solAmount: parsed.solAmount, commissionUsdw: parsed.commissionUsdw, solPriceUsdw: parsed.solPriceUsdw, usdwReceived: parsed.usdwReceived, notes });
+        break;
+    }
+  }
+
   return (
     <>
+      <ImportReceiptButton onSave={handleReceiptSave} existingReceiptNumbers={existingReceiptNumbers} />
       {/* Position summary */}
       <div style={{ ...card, marginBottom: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>{t("crypto.positionTitle")}</div>
@@ -1499,6 +1537,122 @@ function TargetPercentEditableCell({ value, onChange }: { value: number | null; 
 }
 
 // ── Forms ─────────────────────────────────────────────────────────────
+
+type ReceiptRowStatus = "parsing" | "ready" | "saved" | "error";
+interface ReceiptRow {
+  id: string;
+  fileName: string;
+  status: ReceiptRowStatus;
+  parsed?: ParsedWeniaReceipt;
+  error?: string;
+}
+
+/** Lets you photograph a Wenia "Transacción exitosa" receipt instead of typing the purchase/sale
+ * in by hand — OCR (free, local, via tesseract.js) reads the amounts, then you just confirm
+ * before it's saved. Accepts several images at once since receipts come one-per-transaction. */
+function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
+  onSave: (parsed: ParsedWeniaReceipt) => void;
+  existingReceiptNumbers: Set<string>;
+}) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<ReceiptRow[]>([]);
+
+  async function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    const newRows: ReceiptRow[] = files.map((f, i) => ({ id: `${Date.now()}-${i}-${f.name}`, fileName: f.name, status: "parsing" }));
+    setRows(prev => [...prev, ...newRows]);
+    files.forEach((file, i) => {
+      const rowId = newRows[i].id;
+      (async () => {
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/api/crypto/parse-receipt", { method: "POST", body: formData });
+          const data = await res.json();
+          if (!res.ok) {
+            setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "error", error: data.error ?? t("crypto.importReceiptFailed") } : r));
+            return;
+          }
+          setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "ready", parsed: data as ParsedWeniaReceipt } : r));
+        } catch {
+          setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "error", error: t("crypto.importReceiptFailed") } : r));
+        }
+      })();
+    });
+  }
+
+  function kindLabel(kind: ParsedWeniaReceipt["kind"]): string {
+    switch (kind) {
+      case "usdw-purchase": return t("crypto.usdwPurchasesTitle");
+      case "usdw-sale": return t("crypto.usdwSalesTitle");
+      case "btc-purchase": return t("crypto.btcExchangesTitle");
+      case "btc-sale": return t("crypto.btcSalesTitle");
+      case "sol-purchase": return t("crypto.solExchangesTitle");
+      case "sol-sale": return t("crypto.solSalesTitle");
+    }
+  }
+
+  function summaryLine(p: ParsedWeniaReceipt): string {
+    switch (p.kind) {
+      case "usdw-purchase": return `${fmtDate(p.date)} · ${p.copAmount.toLocaleString("es-CO")} COP → ${p.usdwAmount} USDW`;
+      case "usdw-sale": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW → ${p.copReceived.toLocaleString("es-CO")} COP`;
+      case "btc-purchase": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW → ${p.btcAmount} BTC @ ${p.btcPriceUsdw}`;
+      case "btc-sale": return `${fmtDate(p.date)} · ${p.btcAmount} BTC → ${p.usdwReceived} USDW @ ${p.btcPriceUsdw}`;
+      case "sol-purchase": return `${fmtDate(p.date)} · ${p.usdwAmount} USDW → ${p.solAmount} SOL @ ${p.solPriceUsdw}`;
+      case "sol-sale": return `${fmtDate(p.date)} · ${p.solAmount} SOL → ${p.usdwReceived} USDW @ ${p.solPriceUsdw}`;
+    }
+  }
+
+  return (
+    <div>
+      <label style={{ ...ghost, display: "inline-flex", alignItems: "center", cursor: "pointer" }}>
+        {t("crypto.importReceipt")}
+        <input type="file" accept="image/*" multiple onChange={handleFiles} style={{ display: "none" }} />
+      </label>
+      {rows.length > 0 && (
+        <div style={{ ...card, marginTop: 12, marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 8 }}>{t("crypto.importReceipt")}</div>
+          {rows.map(row => {
+            const duplicate = row.parsed ? existingReceiptNumbers.has(row.parsed.receiptNumber) : false;
+            return (
+              <div key={row.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderTop: "1px solid #f3f4f6", fontSize: 12, gap: 8 }}>
+                <div style={{ flex: 1 }}>
+                  {row.status === "parsing" && <span style={{ color: "#9ca3af" }}>{row.fileName} · {t("crypto.importReceiptParsing")}</span>}
+                  {row.status === "error" && <span style={{ color: "#dc2626" }}>{row.fileName}: {row.error}</span>}
+                  {row.parsed && (
+                    <>
+                      <span style={{ fontWeight: 600, color: "#374151" }}>{kindLabel(row.parsed.kind)}</span>
+                      <span style={{ color: "#6b7280" }}> · {summaryLine(row.parsed)}</span>
+                      {duplicate && row.status === "ready" && (
+                        <div style={{ color: "#d97706", fontSize: 11 }}>{t("crypto.importReceiptDuplicate")}</div>
+                      )}
+                      {row.status === "saved" && <div style={{ color: "#059669", fontSize: 11 }}>{t("crypto.importReceiptSaved")}</div>}
+                    </>
+                  )}
+                </div>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                  {row.status === "ready" && (
+                    <button
+                      onClick={() => { onSave(row.parsed!); setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r)); }}
+                      style={{ ...btn(), opacity: duplicate ? 0.5 : 1 }}
+                      disabled={duplicate}
+                    >{t("crypto.save")}</button>
+                  )}
+                  <button
+                    onClick={() => setRows(prev => prev.filter(r => r.id !== row.id))}
+                    style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
+                  >✕</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function UsdwPurchaseForm({ onSave, onCancel, loading, commissionRate }: {
   onSave: (data: { date: string; copAmount: number; commissionCop: number; usdwAmount: number; notes?: string }) => void;

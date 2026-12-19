@@ -68,6 +68,11 @@ export const cryptoEn = {
   colUsdwBalance: "USDW balance",
   colBtcBalance: "BTC balance",
   colSolBalance: "SOL balance",
+  importReceipt: "📷 Import receipt(s)",
+  importReceiptParsing: "reading…",
+  importReceiptFailed: "Couldn't read that receipt. Make sure it's a Wenia \"Transacción exitosa\" screenshot.",
+  importReceiptDuplicate: "Already imported — this receipt number is already recorded.",
+  importReceiptSaved: "Saved",
 
   usdwPurchasesTitle: "USDW purchases (COP → USDW)",
   usdwSalesTitle: "USDW sales/spends (USDW → COP)",
@@ -196,6 +201,11 @@ export const cryptoEs: typeof cryptoEn = {
   colUsdwBalance: "Balance USDW",
   colBtcBalance: "Balance BTC",
   colSolBalance: "Balance SOL",
+  importReceipt: "📷 Importar comprobante(s)",
+  importReceiptParsing: "leyendo…",
+  importReceiptFailed: "No se pudo leer ese comprobante. Verifica que sea una captura de \"Transacción exitosa\" de Wenia.",
+  importReceiptDuplicate: "Ya importado — este número de comprobante ya está registrado.",
+  importReceiptSaved: "Guardado",
 
   usdwPurchasesTitle: "Compras de USDW (COP → USDW)",
   usdwSalesTitle: "Ventas/gastos de USDW (USDW → COP)",

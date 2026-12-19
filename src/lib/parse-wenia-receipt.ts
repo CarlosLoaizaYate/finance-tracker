@@ -1,0 +1,73 @@
+/** Parses a Wenia "Transacción exitosa" receipt screenshot (OCR'd text) into a crypto purchase
+ * or sale record. Free, local (OCR runs via tesseract.js, no external API calls) — mirrors the
+ * Davivienda statement parser's approach for the mortgage import feature.
+ *
+ * Wenia receipts always show a destination amount ("Recibiste"/"Monto de destino"), an origin
+ * amount ("Monto de origen") and a price, each tagged with its own currency symbol. Which pair of
+ * symbols appears (USDW↔BTC, USDW↔SOL, COP↔USDW) determines which of our six transaction kinds
+ * this is — buying an asset spends USDW/COP into it, selling returns USDW/COP from it. */
+
+import { parse } from "./formatters";
+
+export type ParsedWeniaReceipt =
+  | { kind: "usdw-purchase"; date: string; receiptNumber: string; copAmount: number; commissionCop: number; usdwAmount: number }
+  | { kind: "usdw-sale"; date: string; receiptNumber: string; usdwAmount: number; commissionCop: number; copReceived: number }
+  | { kind: "btc-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; btcPriceUsdw: number; btcAmount: number }
+  | { kind: "btc-sale"; date: string; receiptNumber: string; btcAmount: number; commissionUsdw: number; btcPriceUsdw: number; usdwReceived: number }
+  | { kind: "sol-purchase"; date: string; receiptNumber: string; usdwAmount: number; commissionUsdw: number; solPriceUsdw: number; solAmount: number }
+  | { kind: "sol-sale"; date: string; receiptNumber: string; solAmount: number; commissionUsdw: number; solPriceUsdw: number; usdwReceived: number };
+
+interface AmountMatch { amount: number; symbol: string }
+
+const SYMBOL_RE = "(USDW|BTC|SOL|COP)";
+
+function amountAfter(text: string, label: string, window = 60): AmountMatch | null {
+  const idx = text.search(label);
+  if (idx === -1) return null;
+  const slice = text.slice(idx, idx + window);
+  const m = slice.match(new RegExp(`([\\d.,]+)\\s*${SYMBOL_RE}`, "i"));
+  if (!m) return null;
+  return { amount: parse(m[1]), symbol: m[2].toUpperCase() };
+}
+
+export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {
+  if (!/Transacci[oó]n exitosa/i.test(text)) return null;
+
+  const receiptMatch = text.match(/Comprobante\s*N[°ºo*]?\s*(\d+)/i);
+  const dateMatch = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!receiptMatch || !dateMatch) return null;
+  const receiptNumber = receiptMatch[1];
+  const date = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
+
+  // "Recibiste" is sometimes on its own line before the amount (vs. "Monto de destino", which is
+  // always inline) — give it a wider window to still catch the amount below it.
+  const received = amountAfter(text, "Recibiste", 40) ?? amountAfter(text, "Monto de destino");
+  const origin = amountAfter(text, "Monto de origen");
+  const commission = amountAfter(text, "Comisi[oó]n");
+  const price = amountAfter(text, "Precio");
+  if (!received || !origin || !price) return null;
+
+  // The fee is taken out of whichever side it's denominated in — usually the destination asset
+  // for a buy — so only count it against USDW/COP cost when it's actually charged in USDW/COP.
+  const commissionIn = (symbol: string) => (commission && commission.symbol === symbol ? commission.amount : 0);
+
+  if (origin.symbol === "USDW" && received.symbol === "BTC") {
+    return { kind: "btc-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionIn("USDW"), btcPriceUsdw: price.amount, btcAmount: received.amount };
+  }
+  if (origin.symbol === "USDW" && received.symbol === "SOL") {
+    return { kind: "sol-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionIn("USDW"), solPriceUsdw: price.amount, solAmount: received.amount };
+  }
+  if (origin.symbol === "BTC" && received.symbol === "USDW") {
+    return { kind: "btc-sale", date, receiptNumber, btcAmount: origin.amount, commissionUsdw: commissionIn("USDW"), btcPriceUsdw: price.amount, usdwReceived: received.amount };
+  }
+  if (origin.symbol === "SOL" && received.symbol === "USDW") {
+    return { kind: "sol-sale", date, receiptNumber, solAmount: origin.amount, commissionUsdw: commissionIn("USDW"), solPriceUsdw: price.amount, usdwReceived: received.amount };
+  }
+  if (origin.symbol === "COP" && received.symbol === "USDW") {
+    return { kind: "usdw-purchase", date, receiptNumber, copAmount: origin.amount, commissionCop: commissionIn("COP"), usdwAmount: received.amount };
+  }
+  if (origin.symbol === "USDW" && received.symbol === "COP") {
+    return { kind: "usdw-sale", date, receiptNumber, usdwAmount: origin.amount, commissionCop: commissionIn("COP"), copReceived: received.amount };
+  }
+  return null;
+}
