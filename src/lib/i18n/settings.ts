@@ -16,6 +16,9 @@ export const settingsEn = {
   edit: "Edit",
   delete: "Delete",
   effectiveFrom: "Effective from",
+  recurringLabel: "Recurring",
+  recurringNote: "· unchecked for irregular income (e.g. a twice-yearly bonus) that shouldn't carry over to other months",
+  nonRecurringBadge: "not recurring",
   itemWord: "item",
   hasAssociatedItems: "Has associated items",
 
@@ -87,6 +90,9 @@ export const settingsEs: typeof settingsEn = {
   edit: "Editar",
   delete: "Eliminar",
   effectiveFrom: "Efectivo desde",
+  recurringLabel: "Recurrente",
+  recurringNote: "· desmárcalo para un ingreso irregular (ej. una prima semestral) que no debe aplicar a otros meses",
+  nonRecurringBadge: "no recurrente",
   itemWord: "ítem",
   hasAssociatedItems: "Tiene ítems asociados",
 

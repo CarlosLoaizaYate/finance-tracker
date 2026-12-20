@@ -9,6 +9,7 @@ const createSchema = z.object({
   amount: z.number(),
   effectiveMonth: z.number(),
   effectiveYear: z.number(),
+  recurring: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
     const source = await prisma.incomeSource.create({
       data: {
         name: body.name,
+        recurring: body.recurring ?? true,
         userId: user.id,
         history: {
           create: {

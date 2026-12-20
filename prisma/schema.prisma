@@ -140,11 +140,16 @@ model InvestmentType {
 }
 
 model IncomeSource {
-  id      String          @id @default(uuid())
-  name    String
-  userId  String
-  user    User            @relation(fields: [userId], references: [id])
-  history IncomeHistory[]
+  id        String          @id @default(uuid())
+  name      String
+  // true (default): each history entry stays in effect until the next one (e.g. a salary that
+  // rarely changes). false: a history entry applies only to its own exact month/year, with no
+  // carry-forward — for irregular income like a twice-yearly bonus that must not bleed into the
+  // months in between.
+  recurring Boolean         @default(true)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id])
+  history   IncomeHistory[]
 
   @@unique([name, userId])
 }

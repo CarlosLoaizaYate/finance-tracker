@@ -85,11 +85,18 @@ export interface IncomeHistoryEntry {
 export interface IncomeSource {
   id: string;
   name: string;
+  recurring: boolean;
   history: IncomeHistoryEntry[];
 }
 
-/** Returns the effective amount for a source at the given month/year */
+/** Returns the effective amount for a source at the given month/year. A recurring source (e.g.
+ * salary) carries its latest entry forward until a newer one changes it. A non-recurring source
+ * (e.g. a twice-yearly bonus) only counts for the exact month/year a history entry was made for —
+ * otherwise it would bleed into every month after its first occurrence. */
 export function effectiveIncomeAmount(source: IncomeSource, month: number, year: number): number {
+  if (!source.recurring) {
+    return source.history.find((h) => h.effectiveMonth === month && h.effectiveYear === year)?.amount ?? 0;
+  }
   const applicable = source.history
     .filter((h) => h.effectiveYear < year || (h.effectiveYear === year && h.effectiveMonth <= month))
     .sort((a, b) => b.effectiveYear - a.effectiveYear || b.effectiveMonth - a.effectiveMonth);
@@ -444,7 +451,7 @@ export function useIncomeSources() {
 export function useAddIncomeSource() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { name: string; amount: number; effectiveMonth: number; effectiveYear: number }) =>
+    mutationFn: (data: { name: string; amount: number; effectiveMonth: number; effectiveYear: number; recurring?: boolean }) =>
       post("/api/income-sources", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["income-sources"] }),
   });

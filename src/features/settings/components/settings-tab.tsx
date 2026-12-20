@@ -235,7 +235,14 @@ function IncomeSourceRow({ source }: { source: IncomeSource }) {
   return (
     <li style={{ padding: "10px 12px", background: "#f9fafb", borderRadius: 10, marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: "#111827" }}>{source.name}</span>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: "#111827" }}>
+          {source.name}
+          {!source.recurring && (
+            <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 600, color: "#9ca3af", border: "1px solid #e5e7eb", borderRadius: 4, padding: "1px 5px" }}>
+              {t("settings.nonRecurringBadge")}
+            </span>
+          )}
+        </span>
         <span style={{ fontSize: 14, fontWeight: 700, color: "#10b981" }}>{<Money amount={current} />}</span>
         <button onClick={() => { setEditing(!editing); setShowHistory(false); }}
           style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #6366f1",
@@ -302,13 +309,15 @@ function IncomeSources() {
   const [amount, setAmount] = useState("");
   const [effMonth, setEffMonth] = useState(CUR_MONTH);
   const [effYear, setEffYear] = useState(CUR_YEAR);
+  const [recurring, setRecurring] = useState(true);
 
   const handleAdd = () => {
     if (!name.trim() || !amount) return;
-    addMut.mutate({ name: name.trim(), amount: +amount, effectiveMonth: effMonth, effectiveYear: effYear });
+    addMut.mutate({ name: name.trim(), amount: +amount, effectiveMonth: effMonth, effectiveYear: effYear, recurring });
     setShowForm(false);
     setName("");
     setAmount("");
+    setRecurring(true);
   };
 
   const totalCurrent = sources.reduce((s, src) => s + effectiveIncomeAmount(src, CUR_MONTH, CUR_YEAR), 0);
@@ -342,6 +351,12 @@ function IncomeSources() {
           <div>
             <label style={{ fontSize: 11, color: "#6b7280", display: "block" }}>{t("settings.effectiveFrom")}</label>
             <MonthYearPicker month={effMonth} year={effYear} onMonth={setEffMonth} onYear={setEffYear} />
+          </div>
+          <div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#374151", cursor: "pointer", paddingBottom: 6 }}>
+              <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
+              {t("settings.recurringLabel")} <span style={{ color: "#9ca3af" }}>{t("settings.recurringNote")}</span>
+            </label>
           </div>
           <button onClick={handleAdd} disabled={addMut.isPending || !name.trim() || !amount}
             style={{ padding: "5px 14px", borderRadius: 6, border: "none", cursor: "pointer",
