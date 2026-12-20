@@ -53,9 +53,16 @@ export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {
   const date = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
 
   const commission = amountAfter(text, "Comisi[oó]n");
-  // The fee is taken out of whichever side it's denominated in — usually the destination asset
-  // for a buy — so only count it against USDW/COP cost when it's actually charged in USDW/COP.
   const commissionIn = (symbol: string) => (commission && commission.symbol === symbol ? commission.amount : 0);
+  // On a BTC/SOL exchange, Wenia always charges the fee in the crypto asset itself (BTC or SOL),
+  // never in USDW — converting it at the receipt's own price gives its USDW-equivalent cost, so
+  // it isn't silently dropped as 0 just because it wasn't denominated in USDW.
+  const commissionAsUsdw = (assetSymbol: string, price: AmountMatch): number => {
+    if (!commission) return 0;
+    if (commission.symbol === "USDW") return commission.amount;
+    if (commission.symbol === assetSymbol) return commission.amount * price.amount;
+    return 0;
+  };
 
   // A "Compra Wenia Card" receipt just spends USDW directly — no asset is received in exchange, so
   // none of the origin/destination/price fields below apply.
@@ -81,16 +88,16 @@ export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {
   if (!received || !origin || !price) return null;
 
   if (origin.symbol === "USDW" && received.symbol === "BTC") {
-    return { kind: "btc-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionIn("USDW"), btcPriceUsdw: price.amount, btcAmount: received.amount };
+    return { kind: "btc-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionAsUsdw("BTC", price), btcPriceUsdw: price.amount, btcAmount: received.amount };
   }
   if (origin.symbol === "USDW" && received.symbol === "SOL") {
-    return { kind: "sol-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionIn("USDW"), solPriceUsdw: price.amount, solAmount: received.amount };
+    return { kind: "sol-purchase", date, receiptNumber, usdwAmount: origin.amount, commissionUsdw: commissionAsUsdw("SOL", price), solPriceUsdw: price.amount, solAmount: received.amount };
   }
   if (origin.symbol === "BTC" && received.symbol === "USDW") {
-    return { kind: "btc-sale", date, receiptNumber, btcAmount: origin.amount, commissionUsdw: commissionIn("USDW"), btcPriceUsdw: price.amount, usdwReceived: received.amount };
+    return { kind: "btc-sale", date, receiptNumber, btcAmount: origin.amount, commissionUsdw: commissionAsUsdw("BTC", price), btcPriceUsdw: price.amount, usdwReceived: received.amount };
   }
   if (origin.symbol === "SOL" && received.symbol === "USDW") {
-    return { kind: "sol-sale", date, receiptNumber, solAmount: origin.amount, commissionUsdw: commissionIn("USDW"), solPriceUsdw: price.amount, usdwReceived: received.amount };
+    return { kind: "sol-sale", date, receiptNumber, solAmount: origin.amount, commissionUsdw: commissionAsUsdw("SOL", price), solPriceUsdw: price.amount, usdwReceived: received.amount };
   }
   if (origin.symbol === "COP" && received.symbol === "USDW") {
     return { kind: "usdw-purchase", date, receiptNumber, copAmount: origin.amount, commissionCop: commissionIn("COP"), usdwAmount: received.amount };

@@ -96,30 +96,31 @@ describe("parseWeniaReceipt", () => {
     });
   });
 
-  it("parses a SOL purchase receipt", () => {
+  it("parses a SOL purchase receipt, converting the SOL-denominated fee to its USDW value", () => {
     const result = parseWeniaReceipt(SOL_PURCHASE_1);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       kind: "sol-purchase",
       date: "2026-12-03",
       receiptNumber: "632577",
       usdwAmount: 112.80132,
-      commissionUsdw: 0,
       solPriceUsdw: 65.43,
       solAmount: 1.721948,
     });
+    // 0.002051 SOL fee @ 65.43 USDW/SOL — Wenia charges this fee in SOL, never in USDW.
+    expect((result as { commissionUsdw: number }).commissionUsdw).toBeCloseTo(0.13419693, 6);
   });
 
   it("parses a second SOL purchase receipt (detail view)", () => {
     const result = parseWeniaReceipt(SOL_PURCHASE_2);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       kind: "sol-purchase",
       date: "2026-12-07",
       receiptNumber: "642975",
       usdwAmount: 13.101,
-      commissionUsdw: 0,
       solPriceUsdw: 59.55,
       solAmount: 0.219738,
     });
+    expect((result as { commissionUsdw: number }).commissionUsdw).toBeCloseTo(0.01554255, 6);
   });
 
   it("returns null for text that isn't a Wenia receipt", () => {
