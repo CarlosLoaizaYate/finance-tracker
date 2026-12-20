@@ -399,6 +399,10 @@ export function computeSummary(
   const solValueCop = solValueUsd * usdCopRateNow;
   const solGainUsd = solValueUsd - solFifo.costBasisUsdwHeld;
   const solGainCop = solValueCop - solFifo.costBasisCopHeld;
+  // Same idea as usdwGainUsd above: the SOL units your real (verified) balance has beyond what
+  // FIFO purchases/sales predict — i.e. staking rewards, isolated from price appreciation.
+  const solStakingYieldSol = solHeld - solFifo.heldAmount;
+  const solStakingYieldCop = solStakingYieldSol * solPriceUsdNow * usdCopRateNow;
 
   return {
     usdwHeld,
@@ -431,7 +435,10 @@ export function computeSummary(
     btcTotalSoldUsdwReceived: btcFifo.totalUsdwReceived,
     btcRealizedGainCopById: btcFifo.realizedGainCopById,
     solHeld,
+    solHeldDerived: solFifo.heldAmount,
     hasSolBalanceOverride,
+    solStakingYieldSol,
+    solStakingYieldCop,
     solCostUsdw: solFifo.costBasisUsdwHeld,
     solCostBasisCop: solFifo.costBasisCopHeld,
     avgSolBuyPriceUsdw,
@@ -935,6 +942,15 @@ export default function CryptoTab() {
             )}
           </div>
           <StatRow label={t("crypto.held")} value={<Money amount={summary.solHeld} currency="SOL" />} />
+          {summary.hasSolBalanceOverride && (
+            <StatRow
+              label={t("crypto.stakingYield")}
+              value={cryptoView === "cop"
+                ? <>+<Money amount={summary.solStakingYieldCop} /></>
+                : <>+<Money amount={summary.solStakingYieldSol} currency="SOL" /></>}
+              valueColor="#059669"
+            />
+          )}
           {cryptoView === "cop" ? (
             <>
               <StatRow label={t("crypto.investedCop")} value={summary.solCostUsdw > 0 ? <Money amount={summary.solCostBasisCop} /> : "—"} />
