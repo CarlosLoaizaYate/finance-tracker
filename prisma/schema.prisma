@@ -146,10 +146,16 @@ model IncomeSource {
   // rarely changes). false: a history entry applies only to its own exact month/year, with no
   // carry-forward — for irregular income like a twice-yearly bonus that must not bleed into the
   // months in between.
-  recurring Boolean         @default(true)
-  userId    String
-  user      User            @relation(fields: [userId], references: [id])
-  history   IncomeHistory[]
+  recurring     Boolean         @default(true)
+  // Empty (default): applies every month. Non-empty (0-based, e.g. [5, 11] for June/December):
+  // the source's effective amount — still resolved via `recurring` above, so a raise still just
+  // needs one new entry — only actually counts in these calendar months, every year, forever.
+  // For income that recurs on a fixed yearly schedule rather than monthly, like a twice-yearly
+  // bonus.
+  payoutMonths  Int[]           @default([])
+  userId        String
+  user          User            @relation(fields: [userId], references: [id])
+  history       IncomeHistory[]
 
   @@unique([name, userId])
 }

@@ -139,8 +139,10 @@ export default function SummaryTab() {
       .sort((a, b) => b.value - a.value);
   }, [range, gastos, itemById, categories, cardInstallments, year]);
 
-  // Current month income total for banner
-  const curMonth = new Date().getMonth() + 1;
+  // Current month income total for banner (0-based, same as IncomeHistory.effectiveMonth and
+  // the monthFrom/monthTo range elsewhere in this file — this used to add 1 and so queried one
+  // month ahead of what everything else here means by "month")
+  const curMonth = new Date().getMonth();
   const currentIncomeTotal = incomeSources.reduce(
     (s, src) => s + effectiveIncomeAmount(src, curMonth, year),
     0

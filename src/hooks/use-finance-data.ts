@@ -86,14 +86,24 @@ export interface IncomeSource {
   id: string;
   name: string;
   recurring: boolean;
+  payoutMonths: number[];
   history: IncomeHistoryEntry[];
 }
 
-/** Returns the effective amount for a source at the given month/year. A recurring source (e.g.
- * salary) carries its latest entry forward until a newer one changes it. A non-recurring source
- * (e.g. a twice-yearly bonus) only counts for the exact month/year a history entry was made for —
- * otherwise it would bleed into every month after its first occurrence. */
+/** Returns the effective amount for a source at the given month/year.
+ *
+ * `recurring` controls how the *value* behaves: true (e.g. salary) carries its latest entry
+ * forward until a newer one changes it; false counts only the exact month/year a history entry
+ * was made for, so a true one-off doesn't bleed into every month after it.
+ *
+ * `payoutMonths`, independent of that, restricts *which calendar months* a source pays out at
+ * all — empty means every month; 0-based like `month`/`effectiveMonth` everywhere else in this
+ * file, so [5, 11] means "only in June and December, every year, forever" (a twice-yearly
+ * bonus), while a raise to its amount still only needs one new history entry, exactly like
+ * salary. */
 export function effectiveIncomeAmount(source: IncomeSource, month: number, year: number): number {
+  if (source.payoutMonths.length > 0 && !source.payoutMonths.includes(month)) return 0;
+
   if (!source.recurring) {
     return source.history.find((h) => h.effectiveMonth === month && h.effectiveYear === year)?.amount ?? 0;
   }
@@ -451,8 +461,17 @@ export function useIncomeSources() {
 export function useAddIncomeSource() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { name: string; amount: number; effectiveMonth: number; effectiveYear: number; recurring?: boolean }) =>
+    mutationFn: (data: { name: string; amount: number; effectiveMonth: number; effectiveYear: number; recurring?: boolean; payoutMonths?: number[] }) =>
       post("/api/income-sources", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["income-sources"] }),
+  });
+}
+
+export function useUpdateIncomeSourceSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { id: string; recurring: boolean; payoutMonths: number[] }) =>
+      put("/api/income-sources", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["income-sources"] }),
   });
 }

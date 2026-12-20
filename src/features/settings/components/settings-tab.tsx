@@ -14,6 +14,7 @@ import {
   useAddIncomeSource,
   useDeleteIncomeSource,
   useAddIncomeHistory,
+  useUpdateIncomeSourceSchedule,
   useExpenseItems,
   useAddExpenseItem,
   useRemoveExpenseItem,
@@ -60,6 +61,34 @@ function MonthYearPicker({
       </select>
       <input type="number" value={year} onChange={(e) => onYear(+e.target.value)}
         style={{ width: 70, padding: "4px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }} />
+    </div>
+  );
+}
+
+/** Toggle chips for picking which calendar months a source pays out in (0-based, same as
+ * MonthYearPicker above). Empty selection means "every month." */
+function MonthsMultiPicker({ selected, onChange }: { selected: number[]; onChange: (months: number[]) => void }) {
+  return (
+    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+      {MONTHS.map((m, i) => {
+        const active = selected.includes(i);
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onChange(active ? selected.filter((x) => x !== i) : [...selected, i].sort((a, b) => a - b))}
+            style={{
+              padding: "3px 8px", borderRadius: 6, fontSize: 11, cursor: "pointer",
+              border: active ? "1px solid #6366f1" : "1px solid #d1d5db",
+              background: active ? "#6366f1" : "#fff",
+              color: active ? "#fff" : "#6b7280",
+              fontWeight: active ? 600 : 500,
+            }}
+          >
+            {m}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -217,11 +246,15 @@ function IncomeSourceRow({ source }: { source: IncomeSource }) {
   const { t } = useTranslation();
   const deleteMut = useDeleteIncomeSource();
   const addHistory = useAddIncomeHistory();
+  const updateSchedule = useUpdateIncomeSourceSchedule();
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(false);
   const [amount, setAmount] = useState("");
   const [effMonth, setEffMonth] = useState(CUR_MONTH);
   const [effYear, setEffYear] = useState(CUR_YEAR);
+  const [scheduleRecurring, setScheduleRecurring] = useState(source.recurring);
+  const [scheduleMonths, setScheduleMonths] = useState<number[]>(source.payoutMonths);
 
   const current = effectiveIncomeAmount(source, CUR_MONTH, CUR_YEAR);
 
@@ -230,6 +263,11 @@ function IncomeSourceRow({ source }: { source: IncomeSource }) {
     addHistory.mutate({ sourceId: source.id, amount: +amount, effectiveMonth: effMonth, effectiveYear: effYear });
     setEditing(false);
     setAmount("");
+  };
+
+  const handleSaveSchedule = () => {
+    updateSchedule.mutate({ id: source.id, recurring: scheduleRecurring, payoutMonths: scheduleMonths });
+    setEditingSchedule(false);
   };
 
   return (
@@ -242,23 +280,58 @@ function IncomeSourceRow({ source }: { source: IncomeSource }) {
               {t("settings.nonRecurringBadge")}
             </span>
           )}
+          {source.payoutMonths.length > 0 && (
+            <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 600, color: "#6366f1", border: "1px solid #c7d2fe", borderRadius: 4, padding: "1px 5px" }}>
+              {source.payoutMonths.map((m) => MONTHS[m]).join(", ")}
+            </span>
+          )}
         </span>
         <span style={{ fontSize: 14, fontWeight: 700, color: "#10b981" }}>{<Money amount={current} />}</span>
-        <button onClick={() => { setEditing(!editing); setShowHistory(false); }}
+        <button onClick={() => { setEditing(!editing); setShowHistory(false); setEditingSchedule(false); }}
           style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #6366f1",
             background: "none", color: "#6366f1", cursor: "pointer", fontWeight: 600 }}>
           {t("settings.updateButton")}
         </button>
-        <button onClick={() => { setShowHistory(!showHistory); setEditing(false); }}
+        <button onClick={() => { setShowHistory(!showHistory); setEditing(false); setEditingSchedule(false); }}
           style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #d1d5db",
             background: "none", color: "#6b7280", cursor: "pointer" }}>
           {t("settings.historyButton", { count: source.history.length })}
+        </button>
+        <button onClick={() => { setEditingSchedule(!editingSchedule); setEditing(false); setShowHistory(false); }}
+          style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #d1d5db",
+            background: "none", color: "#6b7280", cursor: "pointer" }}>
+          {t("settings.scheduleButton")}
         </button>
         <button onClick={() => deleteMut.mutate(source.id)} disabled={deleteMut.isPending}
           style={{ background: "none", border: "none", cursor: "pointer", color: "#ef4444", fontSize: 13, fontWeight: 600 }}>
           ✕
         </button>
       </div>
+
+      {editingSchedule && (
+        <div style={{ marginTop: 10, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#374151", cursor: "pointer" }}>
+              <input type="checkbox" checked={scheduleRecurring} onChange={(e) => setScheduleRecurring(e.target.checked)} />
+              {t("settings.recurringLabel")}
+            </label>
+          </div>
+          <div>
+            <label style={{ fontSize: 11, color: "#6b7280", display: "block", marginBottom: 2 }}>{t("settings.payoutMonthsLabel")}</label>
+            <MonthsMultiPicker selected={scheduleMonths} onChange={setScheduleMonths} />
+          </div>
+          <button onClick={handleSaveSchedule} disabled={updateSchedule.isPending}
+            style={{ padding: "5px 14px", borderRadius: 6, border: "none", cursor: "pointer",
+              background: "#6366f1", color: "#fff", fontWeight: 600, fontSize: 13 }}>
+            {t("settings.save")}
+          </button>
+          <button onClick={() => setEditingSchedule(false)}
+            style={{ padding: "5px 10px", borderRadius: 6, border: "1px solid #d1d5db",
+              background: "none", color: "#6b7280", cursor: "pointer", fontSize: 13 }}>
+            {t("settings.cancel")}
+          </button>
+        </div>
+      )}
 
       {editing && (
         <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -310,14 +383,16 @@ function IncomeSources() {
   const [effMonth, setEffMonth] = useState(CUR_MONTH);
   const [effYear, setEffYear] = useState(CUR_YEAR);
   const [recurring, setRecurring] = useState(true);
+  const [payoutMonths, setPayoutMonths] = useState<number[]>([]);
 
   const handleAdd = () => {
     if (!name.trim() || !amount) return;
-    addMut.mutate({ name: name.trim(), amount: +amount, effectiveMonth: effMonth, effectiveYear: effYear, recurring });
+    addMut.mutate({ name: name.trim(), amount: +amount, effectiveMonth: effMonth, effectiveYear: effYear, recurring, payoutMonths });
     setShowForm(false);
     setName("");
     setAmount("");
     setRecurring(true);
+    setPayoutMonths([]);
   };
 
   const totalCurrent = sources.reduce((s, src) => s + effectiveIncomeAmount(src, CUR_MONTH, CUR_YEAR), 0);
@@ -357,6 +432,12 @@ function IncomeSources() {
               <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />
               {t("settings.recurringLabel")} <span style={{ color: "#9ca3af" }}>{t("settings.recurringNote")}</span>
             </label>
+          </div>
+          <div>
+            <label style={{ fontSize: 11, color: "#6b7280", display: "block", marginBottom: 2 }}>
+              {t("settings.payoutMonthsLabel")} <span style={{ color: "#9ca3af" }}>{t("settings.payoutMonthsNote")}</span>
+            </label>
+            <MonthsMultiPicker selected={payoutMonths} onChange={setPayoutMonths} />
           </div>
           <button onClick={handleAdd} disabled={addMut.isPending || !name.trim() || !amount}
             style={{ padding: "5px 14px", borderRadius: 6, border: "none", cursor: "pointer",

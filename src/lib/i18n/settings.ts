@@ -19,6 +19,9 @@ export const settingsEn = {
   recurringLabel: "Recurring",
   recurringNote: "· unchecked for irregular income (e.g. a twice-yearly bonus) that shouldn't carry over to other months",
   nonRecurringBadge: "not recurring",
+  payoutMonthsLabel: "Payout months",
+  payoutMonthsNote: "· leave empty for every month, or pick specific months (e.g. a twice-yearly bonus)",
+  scheduleButton: "Schedule",
   itemWord: "item",
   hasAssociatedItems: "Has associated items",
 
@@ -93,6 +96,9 @@ export const settingsEs: typeof settingsEn = {
   recurringLabel: "Recurrente",
   recurringNote: "· desmárcalo para un ingreso irregular (ej. una prima semestral) que no debe aplicar a otros meses",
   nonRecurringBadge: "no recurrente",
+  payoutMonthsLabel: "Meses de pago",
+  payoutMonthsNote: "· déjalo vacío para todos los meses, o elige meses específicos (ej. una prima semestral)",
+  scheduleButton: "Horario",
   itemWord: "ítem",
   hasAssociatedItems: "Tiene ítems asociados",
 
