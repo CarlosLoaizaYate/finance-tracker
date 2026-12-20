@@ -968,13 +968,11 @@ export default function CryptoTab() {
           </div>
           <StatRow label={t("crypto.held")} value={<Money amount={summary.solHeld} currency="SOL" />} />
           {summary.hasSolBalanceOverride && (
-            <StatRow
-              label={t("crypto.stakingYield")}
-              value={cryptoView === "cop"
-                ? <>+<Money amount={summary.solStakingYieldCop} /> (+<Money amount={summary.solStakingYieldSol} currency="SOL" />)</>
-                : <>+<Money amount={summary.solStakingYieldUsd} currency="USD" /> (+<Money amount={summary.solStakingYieldSol} currency="SOL" />)</>}
-              valueColor="#059669"
-            />
+            <>
+              <StatRow label={t("crypto.stakingYieldSol")} value={<>+<Money amount={summary.solStakingYieldSol} currency="SOL" /></>} valueColor="#059669" />
+              <StatRow label={t("crypto.stakingYieldUsd")} value={<>+<Money amount={summary.solStakingYieldUsd} currency="USD" /></>} valueColor="#059669" />
+              <StatRow label={t("crypto.stakingYieldCop")} value={<>+<Money amount={summary.solStakingYieldCop} /></>} valueColor="#059669" />
+            </>
           )}
           {cryptoView === "cop" ? (
             <>
