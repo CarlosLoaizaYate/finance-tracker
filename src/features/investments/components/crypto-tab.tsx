@@ -592,6 +592,8 @@ export default function CryptoTab() {
   const commissionRate = settings?.commissionRate ?? 0.001;
   const totalInvested = useMemo(() => usdwPurchases.reduce((s, p) => s + p.copAmount, 0), [usdwPurchases]);
   const totalCurrentValue = summary.usdValueCop + summary.btcValueCop + summary.solValueCop;
+  // Same total, in dollars: USDW is ~1:1 with USD by design, BTC/SOL already have a USD value.
+  const totalCurrentValueUsd = summary.usdwHeld + summary.btcValueUsd + summary.solValueUsd;
   const sellCommission = effectiveSellCommission(settings?.sellCommission ?? 0, totalCurrentValue, commissionRate);
   const totalGain = totalCurrentValue - totalInvested;
   const totalGainPct = totalInvested > 0 ? (totalGain / totalInvested) * 100 : 0;
@@ -683,6 +685,7 @@ export default function CryptoTab() {
         <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>{t("crypto.positionTitle")}</div>
         <StatRow label={t("crypto.invested")} value={<Money amount={totalInvested} />} />
         <StatRow label={t("crypto.currentValue")} value={<Money amount={totalCurrentValue} />} valueColor="#059669" />
+        <StatRow label={t("crypto.currentValueUsd")} value={<Money amount={totalCurrentValueUsd} currency="USD" />} valueColor="#059669" />
         <StatRow
           label={t("crypto.gainLoss")}
           value={<>{totalGain >= 0 ? "+" : ""}<Money amount={totalGain} /> ({totalGainPct >= 0 ? "+" : ""}{totalGainPct.toFixed(2)}%)</>}
