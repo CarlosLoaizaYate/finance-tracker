@@ -1389,9 +1389,9 @@ function ResponsiveTable<T extends { id: string }>({ columns, rows, onDelete }: 
 
 function StatRow({ label: l, value, valueColor }: { label: string; value: React.ReactNode; valueColor?: string }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "2px 12px", padding: "4px 0", fontSize: 13 }}>
       <span style={{ color: "#6b7280" }}>{l}</span>
-      <span style={{ fontWeight: 600, color: valueColor ?? "#1f2937" }}>{value}</span>
+      <span style={{ fontWeight: 600, color: valueColor ?? "#1f2937", textAlign: "right" }}>{value}</span>
     </div>
   );
 }
