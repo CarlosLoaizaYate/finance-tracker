@@ -39,6 +39,9 @@ export const stockTransactionsEn = {
   alertAddSaleFailed: "Failed to add sale",
 
   priceShareRequiredLabel: "Price / Share *",
+  importButton: "📷 Import",
+  importParsing: "Reading…",
+  importFailed: "Couldn't read that screenshot. Make sure it's the Trii stock-detail screen.",
   alertSaveFailed: "Failed to save: {{error}}",
   currentValueInline: "Current value:",
   investedInline: "Invested:",
@@ -149,6 +152,9 @@ export const stockTransactionsEs: typeof stockTransactionsEn = {
   alertAddSaleFailed: "Error al agregar la venta",
 
   priceShareRequiredLabel: "Precio / Acción *",
+  importButton: "📷 Importar",
+  importParsing: "Leyendo…",
+  importFailed: "No se pudo leer esa captura. Verifica que sea la pantalla de detalle de la acción en Trii.",
   alertSaveFailed: "Error al guardar: {{error}}",
   currentValueInline: "Valor actual:",
   investedInline: "Invertido:",

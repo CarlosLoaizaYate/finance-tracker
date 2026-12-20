@@ -474,6 +474,30 @@ function AddPricePerShareForm({ investmentId, currency, totalShares, totalCost }
     const [month, setMonth] = useState(now.getMonth() + 1);
     const [year, setYear] = useState(now.getFullYear());
     const [price, setPrice] = useState("");
+    const [importState, setImportState] = useState<{ status: "idle" | "parsing" | "error"; error?: string }>({ status: "idle" });
+
+    async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        setImportState({ status: "parsing" });
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            const res = await fetch("/api/stocks/parse-price", { method: "POST", body: formData });
+            const data = await res.json();
+            if (!res.ok) {
+                setImportState({ status: "error", error: data.error ?? t("stockTransactions.importFailed") });
+                return;
+            }
+            setPrice(String(data.pricePerShare));
+            setMonth(now.getMonth() + 1);
+            setYear(now.getFullYear());
+            setImportState({ status: "idle" });
+        } catch {
+            setImportState({ status: "error", error: t("stockTransactions.importFailed") });
+        }
+    }
 
     const pricePerShare = parseFloat(price) || 0;
     const currentValue = pricePerShare > 0 && totalShares > 0 ? pricePerShare * totalShares : null;
@@ -498,6 +522,20 @@ function AddPricePerShareForm({ investmentId, currency, totalShares, totalCost }
 
     return (
         <div style={{ background: "#f9fafb", borderRadius: 8, padding: 12, marginBottom: 12, border: "1px solid #e5e7eb" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+                <label style={{
+                    display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 6,
+                    border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontWeight: 600,
+                    fontSize: 11, cursor: importState.status === "parsing" ? "wait" : "pointer",
+                    opacity: importState.status === "parsing" ? 0.6 : 1,
+                }}>
+                    {importState.status === "parsing" ? t("stockTransactions.importParsing") : t("stockTransactions.importButton")}
+                    <input type="file" accept="image/*" onChange={handleImportFile} disabled={importState.status === "parsing"} style={{ display: "none" }} />
+                </label>
+            </div>
+            {importState.status === "error" && (
+                <div style={{ fontSize: 11, color: "#dc2626", marginBottom: 8 }}>{importState.error}</div>
+            )}
             <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                 <div>
                     <label style={{ fontSize: 11, color: "#6b7280", display: "block" }}>{t("stockTransactions.monthLabel")}</label>
