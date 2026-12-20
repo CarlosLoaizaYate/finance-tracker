@@ -695,6 +695,16 @@ export default function CryptoTab() {
 
   return (
     <>
+      {/* Below ~480px a multi-column table either cuts off values or forces horizontal scroll
+       * inside it — ResponsiveTable renders both a table and a card-per-row list, and this rule
+       * picks which one is actually visible. */}
+      <style>{`
+        .crypto-table-cards { display: none; }
+        @media (max-width: 480px) {
+          .crypto-table-wide { display: none !important; }
+          .crypto-table-cards { display: block !important; }
+        }
+      `}</style>
       <ImportReceiptButton onSave={handleReceiptSave} existingReceiptNumbers={existingReceiptNumbers} />
       {/* Position summary */}
       <div style={{ ...card, marginBottom: 16 }}>
@@ -1086,36 +1096,19 @@ export default function CryptoTab() {
           />
         )}
         {snapshots.length > 0 && (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdCop"), t("crypto.colBtcUsd"), t("crypto.colSolUsd"), t("crypto.colUsdwBalance"), t("crypto.colBtcBalance"), t("crypto.colSolBalance"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...snapshots].sort(compareSnapshots).reverse().map(s => (
-                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(`${s.year}-${String(s.month).padStart(2, "0")}-${String(s.day).padStart(2, "0")}`)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.usdCopRate} />}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.btcPriceUsd} currency="USD" />}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.solPriceUsd} currency="USD" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.usdwBalance != null ? <Money amount={s.usdwBalance} currency="USDW" /> : "—"}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.btcBalance != null ? <Money amount={s.btcBalance} currency="BTC" /> : "—"}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.solBalance != null ? <Money amount={s.solBalance} currency="SOL" /> : "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteSnapMut.mutate({ day: s.day, month: s.month, year: s.year })}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...snapshots].sort(compareSnapshots).reverse()}
+            onDelete={s => deleteSnapMut.mutate({ day: s.day, month: s.month, year: s.year })}
+            columns={[
+              { header: t("crypto.colDate"), render: s => fmtDate(`${s.year}-${String(s.month).padStart(2, "0")}-${String(s.day).padStart(2, "0")}`) },
+              { header: t("crypto.colUsdCop"), render: s => <Money amount={s.usdCopRate} /> },
+              { header: t("crypto.colBtcUsd"), render: s => <Money amount={s.btcPriceUsd} currency="USD" /> },
+              { header: t("crypto.colSolUsd"), render: s => <Money amount={s.solPriceUsd} currency="USD" /> },
+              { header: t("crypto.colUsdwBalance"), render: s => s.usdwBalance != null ? <Money amount={s.usdwBalance} currency="USDW" /> : "—" },
+              { header: t("crypto.colBtcBalance"), render: s => s.btcBalance != null ? <Money amount={s.btcBalance} currency="BTC" /> : "—" },
+              { header: t("crypto.colSolBalance"), render: s => s.solBalance != null ? <Money amount={s.solBalance} currency="SOL" /> : "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1136,35 +1129,18 @@ export default function CryptoTab() {
         {usdwPurchases.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colCopPaid"), t("crypto.colCommission"), t("crypto.colUsdwReceived"), t("crypto.colImpliedRate"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...usdwPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(p => (
-                  <tr key={p.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(p.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={p.copAmount} />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.commissionCop} />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={p.usdwAmount} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.copAmount / p.usdwAmount} />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{p.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteUsdwMut.mutate(p.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...usdwPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={p => deleteUsdwMut.mutate(p.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: p => fmtDate(p.date) },
+              { header: t("crypto.colCopPaid"), render: p => <Money amount={p.copAmount} /> },
+              { header: t("crypto.colCommission"), render: p => <Money amount={p.commissionCop} /> },
+              { header: t("crypto.colUsdwReceived"), render: p => <Money amount={p.usdwAmount} currency="USDW" /> },
+              { header: t("crypto.colImpliedRate"), render: p => <Money amount={p.copAmount / p.usdwAmount} /> },
+              { header: t("crypto.colNotes"), render: p => p.notes || "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1187,44 +1163,29 @@ export default function CryptoTab() {
         {usdwSales.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdwSold"), t("crypto.colCommission"), t("crypto.colCopReceived"), t("crypto.colIsExpense"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...usdwSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(s => (
-                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb", opacity: s.isExpense ? 0.7 : 1 }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(s.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.usdwAmount} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.commissionCop} />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={s.copReceived} />}</td>
-                    <td style={{ padding: "7px 10px" }}>
-                      <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", color: s.isExpense ? "#d97706" : "#9ca3af", fontSize: 11 }}>
-                        <input
-                          type="checkbox"
-                          checked={s.isExpense}
-                          onChange={e => updateUsdwSaleIsExpenseMut.mutate({ id: s.id, isExpense: e.target.checked })}
-                        />
-                        {t("crypto.isExpenseLabel")}
-                      </label>
-                    </td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteUsdwSaleMut.mutate(s.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...usdwSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={s => deleteUsdwSaleMut.mutate(s.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: s => fmtDate(s.date) },
+              { header: t("crypto.colUsdwSold"), render: s => <Money amount={s.usdwAmount} currency="USDW" /> },
+              { header: t("crypto.colCommission"), render: s => <Money amount={s.commissionCop} /> },
+              { header: t("crypto.colCopReceived"), render: s => <Money amount={s.copReceived} /> },
+              {
+                header: t("crypto.colIsExpense"), render: s => (
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", color: s.isExpense ? "#d97706" : "#9ca3af", fontSize: 11 }}>
+                    <input
+                      type="checkbox"
+                      checked={s.isExpense}
+                      onChange={e => updateUsdwSaleIsExpenseMut.mutate({ id: s.id, isExpense: e.target.checked })}
+                    />
+                    {t("crypto.isExpenseLabel")}
+                  </label>
+                ),
+              },
+              { header: t("crypto.colNotes"), render: s => s.notes || "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1246,35 +1207,18 @@ export default function CryptoTab() {
         {btcPurchases.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdwIn"), t("crypto.colCommission"), t("crypto.btcPrice"), t("crypto.colBtcReceived"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...btcPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(p => (
-                  <tr key={p.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(p.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={p.usdwAmount} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.commissionUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.btcPriceUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={p.btcAmount} currency="BTC" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{p.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteBtcMut.mutate(p.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...btcPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={p => deleteBtcMut.mutate(p.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: p => fmtDate(p.date) },
+              { header: t("crypto.colUsdwIn"), render: p => <Money amount={p.usdwAmount} currency="USDW" /> },
+              { header: t("crypto.colCommission"), render: p => <Money amount={p.commissionUsdw} currency="USDW" /> },
+              { header: t("crypto.btcPrice"), render: p => <Money amount={p.btcPriceUsdw} currency="USDW" /> },
+              { header: t("crypto.colBtcReceived"), render: p => <Money amount={p.btcAmount} currency="BTC" /> },
+              { header: t("crypto.colNotes"), render: p => p.notes || "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1296,35 +1240,18 @@ export default function CryptoTab() {
         {btcSales.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colBtcSold"), t("crypto.colCommission"), t("crypto.btcPrice"), t("crypto.colUsdwReceivedShort"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...btcSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(s => (
-                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(s.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.btcAmount} currency="BTC" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.commissionUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.btcPriceUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={s.usdwReceived} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteBtcSaleMut.mutate(s.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...btcSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={s => deleteBtcSaleMut.mutate(s.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: s => fmtDate(s.date) },
+              { header: t("crypto.colBtcSold"), render: s => <Money amount={s.btcAmount} currency="BTC" /> },
+              { header: t("crypto.colCommission"), render: s => <Money amount={s.commissionUsdw} currency="USDW" /> },
+              { header: t("crypto.btcPrice"), render: s => <Money amount={s.btcPriceUsdw} currency="USDW" /> },
+              { header: t("crypto.colUsdwReceivedShort"), render: s => <Money amount={s.usdwReceived} currency="USDW" /> },
+              { header: t("crypto.colNotes"), render: s => s.notes || "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1346,35 +1273,18 @@ export default function CryptoTab() {
         {solPurchases.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdwIn"), t("crypto.colCommission"), t("crypto.solPrice"), t("crypto.colSolReceived"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...solPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(p => (
-                  <tr key={p.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(p.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={p.usdwAmount} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.commissionUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={p.solPriceUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={p.solAmount} currency="SOL" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{p.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteSolMut.mutate(p.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...solPurchases].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={p => deleteSolMut.mutate(p.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: p => fmtDate(p.date) },
+              { header: t("crypto.colUsdwIn"), render: p => <Money amount={p.usdwAmount} currency="USDW" /> },
+              { header: t("crypto.colCommission"), render: p => <Money amount={p.commissionUsdw} currency="USDW" /> },
+              { header: t("crypto.solPrice"), render: p => <Money amount={p.solPriceUsdw} currency="USDW" /> },
+              { header: t("crypto.colSolReceived"), render: p => <Money amount={p.solAmount} currency="SOL" /> },
+              { header: t("crypto.colNotes"), render: p => p.notes || "—" },
+            ]}
+          />
         )}
       </div>
 
@@ -1396,36 +1306,80 @@ export default function CryptoTab() {
         {solSales.length === 0 ? (
           <div style={{ padding: "12px 0", color: "#9ca3af", fontSize: 12 }}>{t("crypto.noEntries")}</div>
         ) : (
-          <div style={{ marginTop: 12, overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-              <thead>
-                <tr>
-                  {[t("crypto.colDate"), t("crypto.colSolSold"), t("crypto.colCommission"), t("crypto.solPrice"), t("crypto.colUsdwReceivedShort"), t("crypto.colNotes"), ""].map(h => (
-                    <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...solSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(s => (
-                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "7px 10px" }}>{fmtDate(s.date)}</td>
-                    <td style={{ padding: "7px 10px" }}>{<Money amount={s.solAmount} currency="SOL" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.commissionUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.solPriceUsdw} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={s.usdwReceived} currency="USDW" />}</td>
-                    <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.notes || "—"}</td>
-                    <td style={{ padding: "7px 10px", textAlign: "right" }}>
-                      <button
-                        onClick={() => deleteSolSaleMut.mutate(s.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}
-                      >✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            rows={[...solSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+            onDelete={s => deleteSolSaleMut.mutate(s.id)}
+            columns={[
+              { header: t("crypto.colDate"), render: s => fmtDate(s.date) },
+              { header: t("crypto.colSolSold"), render: s => <Money amount={s.solAmount} currency="SOL" /> },
+              { header: t("crypto.colCommission"), render: s => <Money amount={s.commissionUsdw} currency="USDW" /> },
+              { header: t("crypto.solPrice"), render: s => <Money amount={s.solPriceUsdw} currency="USDW" /> },
+              { header: t("crypto.colUsdwReceivedShort"), render: s => <Money amount={s.usdwReceived} currency="USDW" /> },
+              { header: t("crypto.colNotes"), render: s => s.notes || "—" },
+            ]}
+          />
         )}
+      </div>
+    </>
+  );
+}
+
+interface TableColumn<T> {
+  header: string;
+  render: (row: T) => React.ReactNode;
+}
+
+/** Renders a dated, deletable list two ways at once: a normal table for wide screens, and a
+ * stacked card-per-row list for narrow ones (CSS media query toggles which is visible — see the
+ * ".crypto-table-wide"/".crypto-table-cards" rule declared once near the top of CryptoTab). A
+ * multi-column table just doesn't fit a phone width without either cutting off values or forcing
+ * horizontal scroll inside it; the first column becomes each card's title, the rest become
+ * label/value lines. */
+function ResponsiveTable<T extends { id: string }>({ columns, rows, onDelete }: {
+  columns: TableColumn<T>[];
+  rows: T[];
+  onDelete: (row: T) => void;
+}) {
+  const [titleCol, ...restCols] = columns;
+  return (
+    <>
+      <div className="crypto-table-wide" style={{ marginTop: 12, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+          <thead>
+            <tr>
+              {columns.map(c => (
+                <th key={c.header} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{c.header}</th>
+              ))}
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.id} style={{ borderTop: "1px solid #e5e7eb" }}>
+                {columns.map(c => <td key={c.header} style={{ padding: "7px 10px" }}>{c.render(row)}</td>)}
+                <td style={{ padding: "7px 10px", textAlign: "right" }}>
+                  <button onClick={() => onDelete(row)} style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}>✕</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="crypto-table-cards" style={{ marginTop: 12 }}>
+        {rows.map(row => (
+          <div key={row.id} style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: 10, marginBottom: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <span style={{ fontWeight: 700, fontSize: 13, color: "#374151" }}>{titleCol.render(row)}</span>
+              <button onClick={() => onDelete(row)} style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}>✕</button>
+            </div>
+            {restCols.map(c => (
+              <div key={c.header} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", fontSize: 12 }}>
+                <span style={{ color: "#9ca3af" }}>{c.header}</span>
+                <span style={{ fontWeight: 600, color: "#1f2937" }}>{c.render(row)}</span>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </>
   );
