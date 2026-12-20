@@ -314,6 +314,9 @@ model UsdwSale {
   usdwAmount    Float    // USDW sold/spent/converted back
   commissionCop Float    @default(0)
   copReceived   Float    // net COP received (or COP-equivalent value if just spent directly)
+  // true for a direct spend/consumption (e.g. a subscription paid in USDW) rather than an actual
+  // sale — excluded from realized gain/loss so an expense doesn't show up as a trading loss.
+  isExpense     Boolean  @default(false)
   notes         String   @default("")
   createdAt     DateTime @default(now())
   userId        String

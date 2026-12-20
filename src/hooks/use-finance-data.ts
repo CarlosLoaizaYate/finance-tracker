@@ -29,6 +29,16 @@ async function put<T>(url: string, body: unknown): Promise<T> {
   return res.json();
 }
 
+async function patch<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`PATCH ${url} failed: ${res.status}`);
+  return res.json();
+}
+
 async function del(url: string): Promise<void> {
   const res = await fetch(url, { method: "DELETE" });
   if (!res.ok) throw new Error(`DELETE ${url} failed: ${res.status}`);
@@ -858,6 +868,7 @@ export interface UsdwSale {
   usdwAmount: number;
   commissionCop: number;
   copReceived: number;
+  isExpense: boolean;
   notes: string;
   createdAt: string;
 }
@@ -954,8 +965,17 @@ export function useUsdwSales() {
 export function useAddUsdwSale() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { date: string; usdwAmount: number; commissionCop: number; copReceived: number; notes?: string }) =>
+    mutationFn: (data: { date: string; usdwAmount: number; commissionCop: number; copReceived: number; isExpense?: boolean; notes?: string }) =>
       post("/api/usdw-sales", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usdw-sales"] }),
+  });
+}
+
+export function useUpdateUsdwSaleIsExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isExpense }: { id: string; isExpense: boolean }) =>
+      patch(`/api/usdw-sales/${id}`, { isExpense }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["usdw-sales"] }),
   });
 }

@@ -7,6 +7,7 @@ import {
   useDeleteUsdwPurchase,
   useUsdwSales,
   useAddUsdwSale,
+  useUpdateUsdwSaleIsExpense,
   useDeleteUsdwSale,
   useBtcPurchases,
   useAddBtcPurchase,
@@ -295,8 +296,10 @@ export function computeSummary(
   // specific dollars that left the pool for each sale.
   const usdwRealizedGainCopById: Record<string, number> = {};
   usdwSales.forEach(sale => { usdwRealizedGainCopById[sale.id] = sale.copReceived - (costByEventId[sale.id] ?? 0); });
-  const usdwRealizedGainCop = usdwSales.reduce((s, sale) => s + (usdwRealizedGainCopById[sale.id] ?? 0), 0);
-  const usdwTotalSoldCop = usdwSales.reduce((s, sale) => s + sale.copReceived, 0);
+  // A sale marked as an expense (e.g. a subscription paid directly in USDW) is consumption, not a
+  // trade — it's excluded here so it doesn't show up as a "realized loss" on your investment.
+  const usdwRealizedGainCop = usdwSales.filter(s => !s.isExpense).reduce((s, sale) => s + (usdwRealizedGainCopById[sale.id] ?? 0), 0);
+  const usdwTotalSoldCop = usdwSales.filter(s => !s.isExpense).reduce((s, sale) => s + sale.copReceived, 0);
   // Average rate of the USDW you currently hold (FIFO cost ÷ units held).
   const avgHeldRate = usdwHeldDerived > 0 ? usdwCostBasisCop / usdwHeldDerived : 0;
 
@@ -572,6 +575,7 @@ export default function CryptoTab() {
   const addUsdwMut = useAddUsdwPurchase();
   const deleteUsdwMut = useDeleteUsdwPurchase();
   const addUsdwSaleMut = useAddUsdwSale();
+  const updateUsdwSaleIsExpenseMut = useUpdateUsdwSaleIsExpense();
   const deleteUsdwSaleMut = useDeleteUsdwSale();
   const addBtcMut = useAddBtcPurchase();
   const deleteBtcMut = useDeleteBtcPurchase();
@@ -667,7 +671,9 @@ export default function CryptoTab() {
         addUsdwMut.mutate({ date: parsed.date, copAmount: parsed.copAmount, commissionCop: parsed.commissionCop, usdwAmount: parsed.usdwAmount, notes });
         break;
       case "usdw-sale":
-        addUsdwSaleMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionCop: parsed.commissionCop, copReceived: parsed.copReceived, notes });
+        // `estimated` here only ever comes from a resolved "usdw-spend" (a Wenia Card purchase) —
+        // a direct USDW-to-COP exchange receipt always has a real copReceived, never estimated.
+        addUsdwSaleMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionCop: parsed.commissionCop, copReceived: parsed.copReceived, isExpense: !!parsed.estimated, notes });
         break;
       case "btc-purchase":
         addBtcMut.mutate({ date: parsed.date, usdwAmount: parsed.usdwAmount, commissionUsdw: parsed.commissionUsdw, btcPriceUsdw: parsed.btcPriceUsdw, btcAmount: parsed.btcAmount, notes });
@@ -827,7 +833,7 @@ export default function CryptoTab() {
               <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
               <StatRow
                 label={t("crypto.realizedGainCop")}
-                value={usdwSales.length > 0
+                value={usdwSales.some(s => !s.isExpense)
                   ? <>{summary.usdwRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.usdwRealizedGainCop} /></>
                   : "—"}
                 valueColor={summary.usdwRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
@@ -1176,18 +1182,28 @@ export default function CryptoTab() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr>
-                  {[t("crypto.colDate"), t("crypto.colUsdwSold"), t("crypto.colCommission"), t("crypto.colCopReceived"), t("crypto.colNotes"), ""].map(h => (
+                  {[t("crypto.colDate"), t("crypto.colUsdwSold"), t("crypto.colCommission"), t("crypto.colCopReceived"), t("crypto.colIsExpense"), t("crypto.colNotes"), ""].map(h => (
                     <th key={h} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {[...usdwSales].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(s => (
-                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb" }}>
+                  <tr key={s.id} style={{ borderTop: "1px solid #e5e7eb", opacity: s.isExpense ? 0.7 : 1 }}>
                     <td style={{ padding: "7px 10px" }}>{fmtDate(s.date)}</td>
                     <td style={{ padding: "7px 10px" }}>{<Money amount={s.usdwAmount} currency="USDW" />}</td>
                     <td style={{ padding: "7px 10px", color: "#6b7280" }}>{<Money amount={s.commissionCop} />}</td>
                     <td style={{ padding: "7px 10px", fontWeight: 600 }}>{<Money amount={s.copReceived} />}</td>
+                    <td style={{ padding: "7px 10px" }}>
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer", color: s.isExpense ? "#d97706" : "#9ca3af", fontSize: 11 }}>
+                        <input
+                          type="checkbox"
+                          checked={s.isExpense}
+                          onChange={e => updateUsdwSaleIsExpenseMut.mutate({ id: s.id, isExpense: e.target.checked })}
+                        />
+                        {t("crypto.isExpenseLabel")}
+                      </label>
+                    </td>
                     <td style={{ padding: "7px 10px", color: "#6b7280" }}>{s.notes || "—"}</td>
                     <td style={{ padding: "7px 10px", textAlign: "right" }}>
                       <button
@@ -1773,7 +1789,7 @@ function UsdwPurchaseForm({ onSave, onCancel, loading, commissionRate }: {
 }
 
 function UsdwSaleForm({ onSave, onCancel, loading, availableUsdw, suggestedRate, commissionRate }: {
-  onSave: (data: { date: string; usdwAmount: number; commissionCop: number; copReceived: number; notes?: string }) => void;
+  onSave: (data: { date: string; usdwAmount: number; commissionCop: number; copReceived: number; isExpense?: boolean; notes?: string }) => void;
   onCancel: () => void;
   loading: boolean;
   availableUsdw: number;
@@ -1787,6 +1803,7 @@ function UsdwSaleForm({ onSave, onCancel, loading, availableUsdw, suggestedRate,
   const [commissionTouched, setCommissionTouched] = useState(false);
   const [copReceived, setCopReceived] = useState("");
   const [copReceivedTouched, setCopReceivedTouched] = useState(false);
+  const [isExpense, setIsExpense] = useState(false);
   const [notes, setNotes] = useState("");
 
   function handleUsdwAmountChange(raw: string) {
@@ -1813,7 +1830,7 @@ function UsdwSaleForm({ onSave, onCancel, loading, availableUsdw, suggestedRate,
     const comm = parse(commissionCop);
     const received = parse(copReceived);
     if (!date || !usdw || !received || usdwExceedsAvailable) return;
-    onSave({ date, usdwAmount: usdw, commissionCop: comm, copReceived: received, notes });
+    onSave({ date, usdwAmount: usdw, commissionCop: comm, copReceived: received, isExpense, notes });
   }
 
   return (
@@ -1841,6 +1858,12 @@ function UsdwSaleForm({ onSave, onCancel, loading, availableUsdw, suggestedRate,
       <div style={{ marginBottom: 12 }}>
         <span style={label}>{t("crypto.colNotes")}</span>
         <input style={input} placeholder={t("crypto.optional")} value={notes} onChange={e => setNotes(e.target.value)} />
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#374151", cursor: "pointer" }}>
+          <input type="checkbox" checked={isExpense} onChange={e => setIsExpense(e.target.checked)} />
+          {t("crypto.isExpenseLabel")} <span style={{ color: "#9ca3af" }}>{t("crypto.isExpenseNote")}</span>
+        </label>
       </div>
       {usdwExceedsAvailable && (
         <div style={{ fontSize: 12, color: "#dc2626", marginBottom: 12 }}>

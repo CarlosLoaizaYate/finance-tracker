@@ -13,7 +13,7 @@ function btcSell(id: string, date: string, btcAmount: number, btcPriceUsdw: numb
   return { id, date, btcAmount, commissionUsdw, btcPriceUsdw, usdwReceived, notes: "", createdAt: date };
 }
 function usdwSell(id: string, date: string, usdwAmount: number, copReceived: number): UsdwSale {
-  return { id, date, usdwAmount, commissionCop: 0, copReceived, notes: "", createdAt: date };
+  return { id, date, usdwAmount, commissionCop: 0, copReceived, isExpense: false, notes: "", createdAt: date };
 }
 function snap(id: string, y: number, m: number, d: number, usdCopRate: number, btcPriceUsd = 0, solPriceUsd = 0): CryptoSnapshot {
   return { id, day: d, month: m, year: y, usdCopRate, btcPriceUsd, solPriceUsd, usdwBalance: null, btcBalance: null, solBalance: null, createdAt: "" };

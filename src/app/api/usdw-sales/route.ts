@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date, usdwAmount, commissionCop, copReceived, notes } = body;
+    const { date, usdwAmount, commissionCop, copReceived, notes, isExpense } = body;
 
     if (!date || !usdwAmount || !copReceived) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
         usdwAmount,
         commissionCop: commissionCop ?? 0,
         copReceived,
+        isExpense: isExpense ?? false,
         notes: notes || "",
         userId: user.id,
       },

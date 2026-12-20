@@ -1,0 +1,1 @@
+ALTER TABLE "UsdwSale" ADD COLUMN "isExpense" BOOLEAN NOT NULL DEFAULT false;
