@@ -405,7 +405,8 @@ export function computeSummary(
   // Same idea as usdwGainUsd above: the SOL units your real (verified) balance has beyond what
   // FIFO purchases/sales predict — i.e. staking rewards, isolated from price appreciation.
   const solStakingYieldSol = solHeld - solFifo.heldAmount;
-  const solStakingYieldCop = solStakingYieldSol * solPriceUsdNow * usdCopRateNow;
+  const solStakingYieldUsd = solStakingYieldSol * solPriceUsdNow;
+  const solStakingYieldCop = solStakingYieldUsd * usdCopRateNow;
 
   return {
     usdwHeld,
@@ -441,6 +442,7 @@ export function computeSummary(
     solHeldDerived: solFifo.heldAmount,
     hasSolBalanceOverride,
     solStakingYieldSol,
+    solStakingYieldUsd,
     solStakingYieldCop,
     solCostUsdw: solFifo.costBasisUsdwHeld,
     solCostBasisCop: solFifo.costBasisCopHeld,
@@ -969,8 +971,8 @@ export default function CryptoTab() {
             <StatRow
               label={t("crypto.stakingYield")}
               value={cryptoView === "cop"
-                ? <>+<Money amount={summary.solStakingYieldCop} /></>
-                : <>+<Money amount={summary.solStakingYieldSol} currency="SOL" /></>}
+                ? <>+<Money amount={summary.solStakingYieldCop} /> (+<Money amount={summary.solStakingYieldSol} currency="SOL" />)</>
+                : <>+<Money amount={summary.solStakingYieldUsd} currency="USD" /> (+<Money amount={summary.solStakingYieldSol} currency="SOL" />)</>}
               valueColor="#059669"
             />
           )}
