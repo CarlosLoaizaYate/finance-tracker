@@ -58,7 +58,7 @@ export default function InvestmentsTab() {
   return (
     <>
       {/* Sub-tabs */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, borderBottom: "2px solid #e5e7eb" }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, borderBottom: "2px solid #e5e7eb", flexWrap: "wrap" }}>
         {(["summary", "funds", "transactions", "cdts", "crypto", "operations"] as const).map((tab) => (
           <button
             key={tab}
