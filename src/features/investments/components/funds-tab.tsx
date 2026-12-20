@@ -178,6 +178,36 @@ function AddEntryForm({ fund }: { fund: Fund }) {
     const [capitalAdded, setCapitalAdded] = useState("");
     const [withdrawal, setWithdrawal] = useState("");
     const [currentValue, setCurrentValue] = useState("");
+    const [importState, setImportState] = useState<{ status: "idle" | "parsing" | "error"; error?: string }>({ status: "idle" });
+
+    async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        setImportState({ status: "parsing" });
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            const res = await fetch("/api/funds/parse-snapshot", { method: "POST", body: formData });
+            const data = await res.json();
+            if (!res.ok) {
+                setImportState({ status: "error", error: data.error ?? t("funds.importFailed") });
+                return;
+            }
+            const normalize = (s: string) => s.trim().toLowerCase();
+            if (normalize(data.fundName) !== normalize(fund.name)) {
+                setImportState({ status: "error", error: t("funds.importWrongFund", { name: data.fundName }) });
+                return;
+            }
+            setCurrentValue(String(Math.round(data.currentValue)));
+            setDay(now.getDate());
+            setMonth(now.getMonth() + 1);
+            setYear(now.getFullYear());
+            setImportState({ status: "idle" });
+        } catch {
+            setImportState({ status: "error", error: t("funds.importFailed") });
+        }
+    }
 
     const enteredCapital = parseFloat(capitalAdded) || 0;
     const enteredWithdrawal = parseFloat(withdrawal) || 0;
@@ -213,7 +243,21 @@ function AddEntryForm({ fund }: { fund: Fund }) {
 
     return (
         <div style={{ background: "#f9fafb", borderRadius: 8, padding: 12, marginBottom: 12, border: "1px solid #e5e7eb" }}>
-            <div style={{ fontWeight: 700, fontSize: 12, color: "#374151", marginBottom: 8 }}>{t("funds.addEntryTitle")}</div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <div style={{ fontWeight: 700, fontSize: 12, color: "#374151" }}>{t("funds.addEntryTitle")}</div>
+                <label style={{
+                    display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 6,
+                    border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontWeight: 600,
+                    fontSize: 11, cursor: importState.status === "parsing" ? "wait" : "pointer",
+                    opacity: importState.status === "parsing" ? 0.6 : 1,
+                }}>
+                    {importState.status === "parsing" ? t("funds.importParsing") : t("funds.importButton")}
+                    <input type="file" accept="image/*" onChange={handleImportFile} disabled={importState.status === "parsing"} style={{ display: "none" }} />
+                </label>
+            </div>
+            {importState.status === "error" && (
+                <div style={{ fontSize: 11, color: "#dc2626", marginBottom: 8 }}>{importState.error}</div>
+            )}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
                 <div>
                     <label style={{ fontSize: 11, color: "#6b7280", display: "block" }}>{t("funds.dayLabel")}</label>

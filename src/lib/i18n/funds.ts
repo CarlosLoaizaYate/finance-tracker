@@ -14,6 +14,10 @@ export const fundsEn = {
   alertCreateFailed: "Failed to create fund: {{error}}",
 
   addEntryTitle: "Add Entry",
+  importButton: "📷 Import",
+  importParsing: "Reading…",
+  importFailed: "Couldn't read that screenshot. Make sure it's the \"Mi inversión\" screen.",
+  importWrongFund: "That screenshot is for a different fund ({{name}}).",
   dayLabel: "Day",
   monthLabel: "Month",
   yearLabel: "Year",
@@ -70,6 +74,10 @@ export const fundsEs: typeof fundsEn = {
   alertCreateFailed: "Error al crear el fondo: {{error}}",
 
   addEntryTitle: "Agregar entrada",
+  importButton: "📷 Importar",
+  importParsing: "Leyendo…",
+  importFailed: "No se pudo leer esa captura. Verifica que sea la pantalla \"Mi inversión\".",
+  importWrongFund: "Esa captura es de otro fondo ({{name}}).",
   dayLabel: "Día",
   monthLabel: "Mes",
   yearLabel: "Año",
