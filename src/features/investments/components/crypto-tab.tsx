@@ -969,9 +969,21 @@ export default function CryptoTab() {
           <StatRow label={t("crypto.held")} value={<Money amount={summary.solHeld} currency="SOL" />} />
           {summary.hasSolBalanceOverride && (
             <>
-              <StatRow label={t("crypto.stakingYieldSol")} value={<>+<Money amount={summary.solStakingYieldSol} currency="SOL" /></>} valueColor="#059669" />
-              <StatRow label={t("crypto.stakingYieldUsd")} value={<>+<Money amount={summary.solStakingYieldUsd} currency="USD" /></>} valueColor="#059669" />
-              <StatRow label={t("crypto.stakingYieldCop")} value={<>+<Money amount={summary.solStakingYieldCop} /></>} valueColor="#059669" />
+              <StatRow
+                label={t("crypto.stakingYieldSol")}
+                value={<>{summary.solStakingYieldSol >= 0 ? "+" : ""}<Money amount={summary.solStakingYieldSol} currency="SOL" /></>}
+                valueColor={summary.solStakingYieldSol >= 0 ? "#059669" : "#dc2626"}
+              />
+              <StatRow
+                label={t("crypto.stakingYieldUsd")}
+                value={<>{summary.solStakingYieldUsd >= 0 ? "+" : ""}<Money amount={summary.solStakingYieldUsd} currency="USD" /></>}
+                valueColor={summary.solStakingYieldUsd >= 0 ? "#059669" : "#dc2626"}
+              />
+              <StatRow
+                label={t("crypto.stakingYieldCop")}
+                value={<>{summary.solStakingYieldCop >= 0 ? "+" : ""}<Money amount={summary.solStakingYieldCop} /></>}
+                valueColor={summary.solStakingYieldCop >= 0 ? "#059669" : "#dc2626"}
+              />
             </>
           )}
           {cryptoView === "cop" ? (
