@@ -651,6 +651,9 @@ export default function CryptoTab() {
   const [showSolSaleForm, setShowSolSaleForm] = useState(false);
   const [showSnapForm, setShowSnapForm] = useState(false);
   const [cryptoView, setCryptoView] = useState<"cop" | "usd">("cop");
+  const [usdwDetailsExpanded, setUsdwDetailsExpanded] = useState(false);
+  const [btcDetailsExpanded, setBtcDetailsExpanded] = useState(false);
+  const [solDetailsExpanded, setSolDetailsExpanded] = useState(false);
 
   // Every purchase/sale imported from a Wenia receipt gets "Wenia #<receiptNumber>" in its notes
   // — this set lets the import button warn before saving the same screenshot twice.
@@ -767,79 +770,81 @@ export default function CryptoTab() {
             <StatRow label={t("crypto.invested")} value={<Money amount={summary.usdwHeldDerived} currency="USDW" />} />
           )}
 
-          <SectionLabel>{t("crypto.performance")}</SectionLabel>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-            <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
-            <GrowthWithTarget pct={summary.usdGrowthPct} hasData={summary.avgHeldRate > 0} target={null} />
-          </div>
-          {cryptoView === "cop" ? (
-            <>
-              <StatRow
-                label={t("crypto.currencyEffectCop")}
-                value={summary.avgHeldRate > 0
-                  ? <>{summary.usdwFxEffectCop >= 0 ? "+" : ""}<Money amount={summary.usdwFxEffectCop} /></>
-                  : "—"}
-                valueColor={summary.usdwFxEffectCop >= 0 ? "#059669" : "#dc2626"}
-              />
-              <StatRow
-                label={t("crypto.gainLossCop")}
-                value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
-                  ? <>{summary.usdwGainCop >= 0 ? "+" : ""}<Money amount={summary.usdwGainCop} /></>
-                  : "—"}
-                valueColor={summary.usdwGainCop >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-                <span style={{ color: "#6b7280" }}>
-                  {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
-                </span>
-                <EditableCell
-                  value={usdwSellCommission}
-                  edited={(settings?.usdwSellCommission ?? 0) > 0}
-                  onChange={v => updateUsdwSellCommMut.mutate(v)}
+          <CollapsibleDetails expanded={usdwDetailsExpanded} onToggle={() => setUsdwDetailsExpanded(v => !v)}>
+            <SectionLabel>{t("crypto.performance")}</SectionLabel>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
+              <GrowthWithTarget pct={summary.usdGrowthPct} hasData={summary.avgHeldRate > 0} target={null} />
+            </div>
+            {cryptoView === "cop" ? (
+              <>
+                <StatRow
+                  label={t("crypto.currencyEffectCop")}
+                  value={summary.avgHeldRate > 0
+                    ? <>{summary.usdwFxEffectCop >= 0 ? "+" : ""}<Money amount={summary.usdwFxEffectCop} /></>
+                    : "—"}
+                  valueColor={summary.usdwFxEffectCop >= 0 ? "#059669" : "#dc2626"}
                 />
-              </div>
-              <StatRow
-                label={t("crypto.netIfSold")}
-                value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
-                  ? <>{usdwNetIfSoldCop >= 0 ? "+" : ""}<Money amount={usdwNetIfSoldCop} /> ({usdwNetIfSoldPct >= 0 ? "+" : ""}{usdwNetIfSoldPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={usdwNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
-              />
-            </>
-          ) : (
-            <>
-              <StatRow
-                label={t("crypto.gainLossUsd")}
-                value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
-                  ? <>{summary.usdwGainUsd >= 0 ? "+" : ""}<Money amount={summary.usdwGainUsd} currency="USDW" /></>
-                  : "—"}
-                valueColor={summary.usdwGainUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <StatRow
-                label={t("crypto.netIfSoldUsd")}
-                value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
-                  ? <>{usdwNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={usdwNetIfSoldUsd} currency="USDW" /> ({usdwNetIfSoldUsdPct >= 0 ? "+" : ""}{usdwNetIfSoldUsdPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={usdwNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
-                {t("crypto.sellCommission")}: <Money amount={usdwSellCommissionUsd} currency="USDW" /> ({t("crypto.editInCopView")})
-              </div>
-            </>
-          )}
+                <StatRow
+                  label={t("crypto.gainLossCop")}
+                  value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
+                    ? <>{summary.usdwGainCop >= 0 ? "+" : ""}<Money amount={summary.usdwGainCop} /></>
+                    : "—"}
+                  valueColor={summary.usdwGainCop >= 0 ? "#059669" : "#dc2626"}
+                />
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+                  <span style={{ color: "#6b7280" }}>
+                    {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
+                  </span>
+                  <EditableCell
+                    value={usdwSellCommission}
+                    edited={(settings?.usdwSellCommission ?? 0) > 0}
+                    onChange={v => updateUsdwSellCommMut.mutate(v)}
+                  />
+                </div>
+                <StatRow
+                  label={t("crypto.netIfSold")}
+                  value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
+                    ? <>{usdwNetIfSoldCop >= 0 ? "+" : ""}<Money amount={usdwNetIfSoldCop} /> ({usdwNetIfSoldPct >= 0 ? "+" : ""}{usdwNetIfSoldPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={usdwNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
+                />
+              </>
+            ) : (
+              <>
+                <StatRow
+                  label={t("crypto.gainLossUsd")}
+                  value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
+                    ? <>{summary.usdwGainUsd >= 0 ? "+" : ""}<Money amount={summary.usdwGainUsd} currency="USDW" /></>
+                    : "—"}
+                  valueColor={summary.usdwGainUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <StatRow
+                  label={t("crypto.netIfSoldUsd")}
+                  value={summary.usdwHeldDerived > 0 || summary.hasUsdwBalanceOverride
+                    ? <>{usdwNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={usdwNetIfSoldUsd} currency="USDW" /> ({usdwNetIfSoldUsdPct >= 0 ? "+" : ""}{usdwNetIfSoldUsdPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={usdwNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
+                  {t("crypto.sellCommission")}: <Money amount={usdwSellCommissionUsd} currency="USDW" /> ({t("crypto.editInCopView")})
+                </div>
+              </>
+            )}
 
-          {cryptoView === "cop" && (
-            <>
-              <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
-              <StatRow
-                label={t("crypto.realizedGainCop")}
-                value={usdwSales.some(s => !s.isExpense)
-                  ? <>{summary.usdwRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.usdwRealizedGainCop} /></>
-                  : "—"}
-                valueColor={summary.usdwRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
-              />
-            </>
-          )}
+            {cryptoView === "cop" && (
+              <>
+                <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
+                <StatRow
+                  label={t("crypto.realizedGainCop")}
+                  value={usdwSales.some(s => !s.isExpense)
+                    ? <>{summary.usdwRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.usdwRealizedGainCop} /></>
+                    : "—"}
+                  valueColor={summary.usdwRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
+                />
+              </>
+            )}
+          </CollapsibleDetails>
         </div>
         <div style={card}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>
@@ -863,82 +868,84 @@ export default function CryptoTab() {
             </>
           )}
 
-          <SectionLabel>{t("crypto.performance")}</SectionLabel>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-            <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
-            <GrowthWithTarget pct={summary.btcGrowthPct} hasData={summary.btcCostUsdw > 0} target={settings?.btcTargetGrowthPct ?? null} />
-          </div>
-          {cryptoView === "cop" ? (
-            <>
-              <StatRow
-                label={t("crypto.gainLossCop")}
-                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
-                  ? <>{summary.btcGainCop >= 0 ? "+" : ""}<Money amount={summary.btcGainCop} /></>
-                  : "—"}
-                valueColor={summary.btcGainCop >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-                <span style={{ color: "#6b7280" }}>
-                  {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
-                </span>
-                <EditableCell
-                  value={btcSellCommission}
-                  edited={(settings?.btcSellCommission ?? 0) > 0}
-                  onChange={v => updateBtcSellCommMut.mutate(v)}
+          <CollapsibleDetails expanded={btcDetailsExpanded} onToggle={() => setBtcDetailsExpanded(v => !v)}>
+            <SectionLabel>{t("crypto.performance")}</SectionLabel>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
+              <GrowthWithTarget pct={summary.btcGrowthPct} hasData={summary.btcCostUsdw > 0} target={settings?.btcTargetGrowthPct ?? null} />
+            </div>
+            {cryptoView === "cop" ? (
+              <>
+                <StatRow
+                  label={t("crypto.gainLossCop")}
+                  value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
+                    ? <>{summary.btcGainCop >= 0 ? "+" : ""}<Money amount={summary.btcGainCop} /></>
+                    : "—"}
+                  valueColor={summary.btcGainCop >= 0 ? "#059669" : "#dc2626"}
                 />
-              </div>
-              <StatRow
-                label={t("crypto.netIfSold")}
-                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
-                  ? <>{btcNetIfSoldCop >= 0 ? "+" : ""}<Money amount={btcNetIfSoldCop} /> ({btcNetIfSoldPct >= 0 ? "+" : ""}{btcNetIfSoldPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={btcNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
-              />
-            </>
-          ) : (
-            <>
-              <StatRow
-                label={t("crypto.gainLossUsd")}
-                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
-                  ? <>{summary.btcGainUsd >= 0 ? "+" : ""}<Money amount={summary.btcGainUsd} currency="USD" /></>
-                  : "—"}
-                valueColor={summary.btcGainUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <StatRow
-                label={t("crypto.netIfSoldUsd")}
-                value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
-                  ? <>{btcNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={btcNetIfSoldUsd} currency="USD" /> ({btcNetIfSoldUsdPct >= 0 ? "+" : ""}{btcNetIfSoldUsdPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={btcNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
-                {t("crypto.sellCommission")}: <Money amount={btcSellCommissionUsd} currency="USD" /> ({t("crypto.editInCopView")})
-              </div>
-            </>
-          )}
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-            <span style={{ color: "#6b7280" }}>{t("crypto.targetGrowthLabel")}</span>
-            <TargetPercentEditableCell value={settings?.btcTargetGrowthPct ?? null} onChange={v => updateBtcTargetMut.mutate(v)} />
-          </div>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+                  <span style={{ color: "#6b7280" }}>
+                    {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
+                  </span>
+                  <EditableCell
+                    value={btcSellCommission}
+                    edited={(settings?.btcSellCommission ?? 0) > 0}
+                    onChange={v => updateBtcSellCommMut.mutate(v)}
+                  />
+                </div>
+                <StatRow
+                  label={t("crypto.netIfSold")}
+                  value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
+                    ? <>{btcNetIfSoldCop >= 0 ? "+" : ""}<Money amount={btcNetIfSoldCop} /> ({btcNetIfSoldPct >= 0 ? "+" : ""}{btcNetIfSoldPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={btcNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
+                />
+              </>
+            ) : (
+              <>
+                <StatRow
+                  label={t("crypto.gainLossUsd")}
+                  value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
+                    ? <>{summary.btcGainUsd >= 0 ? "+" : ""}<Money amount={summary.btcGainUsd} currency="USD" /></>
+                    : "—"}
+                  valueColor={summary.btcGainUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <StatRow
+                  label={t("crypto.netIfSoldUsd")}
+                  value={summary.btcCostUsdw > 0 || summary.hasBtcBalanceOverride
+                    ? <>{btcNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={btcNetIfSoldUsd} currency="USD" /> ({btcNetIfSoldUsdPct >= 0 ? "+" : ""}{btcNetIfSoldUsdPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={btcNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
+                  {t("crypto.sellCommission")}: <Money amount={btcSellCommissionUsd} currency="USD" /> ({t("crypto.editInCopView")})
+                </div>
+              </>
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "#6b7280" }}>{t("crypto.targetGrowthLabel")}</span>
+              <TargetPercentEditableCell value={settings?.btcTargetGrowthPct ?? null} onChange={v => updateBtcTargetMut.mutate(v)} />
+            </div>
 
-          <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
-          {cryptoView === "cop" ? (
-            <StatRow
-              label={t("crypto.realizedGainCop")}
-              value={btcSales.length > 0
-                ? <>{summary.btcRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.btcRealizedGainCop} /></>
-                : "—"}
-              valueColor={summary.btcRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
-            />
-          ) : (
-            <StatRow
-              label={t("crypto.realizedGainUsd")}
-              value={btcSales.length > 0
-                ? <>{summary.btcRealizedGainUsdw >= 0 ? "+" : ""}<Money amount={summary.btcRealizedGainUsdw} currency="USDW" /></>
-                : "—"}
-              valueColor={summary.btcRealizedGainUsdw >= 0 ? "#059669" : "#dc2626"}
-            />
-          )}
+            <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
+            {cryptoView === "cop" ? (
+              <StatRow
+                label={t("crypto.realizedGainCop")}
+                value={btcSales.length > 0
+                  ? <>{summary.btcRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.btcRealizedGainCop} /></>
+                  : "—"}
+                valueColor={summary.btcRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
+              />
+            ) : (
+              <StatRow
+                label={t("crypto.realizedGainUsd")}
+                value={btcSales.length > 0
+                  ? <>{summary.btcRealizedGainUsdw >= 0 ? "+" : ""}<Money amount={summary.btcRealizedGainUsdw} currency="USDW" /></>
+                  : "—"}
+                valueColor={summary.btcRealizedGainUsdw >= 0 ? "#059669" : "#dc2626"}
+              />
+            )}
+          </CollapsibleDetails>
         </div>
         <div style={card}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>
@@ -971,82 +978,84 @@ export default function CryptoTab() {
             </>
           )}
 
-          <SectionLabel>{t("crypto.performance")}</SectionLabel>
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-            <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
-            <GrowthWithTarget pct={summary.solGrowthPct} hasData={summary.solCostUsdw > 0} target={settings?.solTargetGrowthPct ?? null} />
-          </div>
-          {cryptoView === "cop" ? (
-            <>
-              <StatRow
-                label={t("crypto.gainLossCop")}
-                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
-                  ? <>{summary.solGainCop >= 0 ? "+" : ""}<Money amount={summary.solGainCop} /></>
-                  : "—"}
-                valueColor={summary.solGainCop >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-                <span style={{ color: "#6b7280" }}>
-                  {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
-                </span>
-                <EditableCell
-                  value={solSellCommission}
-                  edited={(settings?.solSellCommission ?? 0) > 0}
-                  onChange={v => updateSolSellCommMut.mutate(v)}
+          <CollapsibleDetails expanded={solDetailsExpanded} onToggle={() => setSolDetailsExpanded(v => !v)}>
+            <SectionLabel>{t("crypto.performance")}</SectionLabel>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "#6b7280" }}>{t("crypto.growthSincePurchase")}</span>
+              <GrowthWithTarget pct={summary.solGrowthPct} hasData={summary.solCostUsdw > 0} target={settings?.solTargetGrowthPct ?? null} />
+            </div>
+            {cryptoView === "cop" ? (
+              <>
+                <StatRow
+                  label={t("crypto.gainLossCop")}
+                  value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
+                    ? <>{summary.solGainCop >= 0 ? "+" : ""}<Money amount={summary.solGainCop} /></>
+                    : "—"}
+                  valueColor={summary.solGainCop >= 0 ? "#059669" : "#dc2626"}
                 />
-              </div>
-              <StatRow
-                label={t("crypto.netIfSold")}
-                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
-                  ? <>{solNetIfSoldCop >= 0 ? "+" : ""}<Money amount={solNetIfSoldCop} /> ({solNetIfSoldPct >= 0 ? "+" : ""}{solNetIfSoldPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={solNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
-              />
-            </>
-          ) : (
-            <>
-              <StatRow
-                label={t("crypto.gainLossUsd")}
-                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
-                  ? <>{summary.solGainUsd >= 0 ? "+" : ""}<Money amount={summary.solGainUsd} currency="USD" /></>
-                  : "—"}
-                valueColor={summary.solGainUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <StatRow
-                label={t("crypto.netIfSoldUsd")}
-                value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
-                  ? <>{solNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={solNetIfSoldUsd} currency="USD" /> ({solNetIfSoldUsdPct >= 0 ? "+" : ""}{solNetIfSoldUsdPct.toFixed(2)}%)</>
-                  : "—"}
-                valueColor={solNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
-              />
-              <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
-                {t("crypto.sellCommission")}: <Money amount={solSellCommissionUsd} currency="USD" /> ({t("crypto.editInCopView")})
-              </div>
-            </>
-          )}
-          <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
-            <span style={{ color: "#6b7280" }}>{t("crypto.targetGrowthLabel")}</span>
-            <TargetPercentEditableCell value={settings?.solTargetGrowthPct ?? null} onChange={v => updateSolTargetMut.mutate(v)} />
-          </div>
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+                  <span style={{ color: "#6b7280" }}>
+                    {t("crypto.sellCommission")} <span style={{ color: "#9ca3af" }}>{t("crypto.defaultPct", { pct: (commissionRate * 100).toFixed(2) })}</span>
+                  </span>
+                  <EditableCell
+                    value={solSellCommission}
+                    edited={(settings?.solSellCommission ?? 0) > 0}
+                    onChange={v => updateSolSellCommMut.mutate(v)}
+                  />
+                </div>
+                <StatRow
+                  label={t("crypto.netIfSold")}
+                  value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
+                    ? <>{solNetIfSoldCop >= 0 ? "+" : ""}<Money amount={solNetIfSoldCop} /> ({solNetIfSoldPct >= 0 ? "+" : ""}{solNetIfSoldPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={solNetIfSoldCop >= 0 ? "#059669" : "#dc2626"}
+                />
+              </>
+            ) : (
+              <>
+                <StatRow
+                  label={t("crypto.gainLossUsd")}
+                  value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
+                    ? <>{summary.solGainUsd >= 0 ? "+" : ""}<Money amount={summary.solGainUsd} currency="USD" /></>
+                    : "—"}
+                  valueColor={summary.solGainUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <StatRow
+                  label={t("crypto.netIfSoldUsd")}
+                  value={summary.solCostUsdw > 0 || summary.hasSolBalanceOverride
+                    ? <>{solNetIfSoldUsd >= 0 ? "+" : ""}<Money amount={solNetIfSoldUsd} currency="USD" /> ({solNetIfSoldUsdPct >= 0 ? "+" : ""}{solNetIfSoldUsdPct.toFixed(2)}%)</>
+                    : "—"}
+                  valueColor={solNetIfSoldUsd >= 0 ? "#059669" : "#dc2626"}
+                />
+                <div style={{ fontSize: 11, color: "#9ca3af", textAlign: "right", marginTop: -4 }}>
+                  {t("crypto.sellCommission")}: <Money amount={solSellCommissionUsd} currency="USD" /> ({t("crypto.editInCopView")})
+                </div>
+              </>
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "#6b7280" }}>{t("crypto.targetGrowthLabel")}</span>
+              <TargetPercentEditableCell value={settings?.solTargetGrowthPct ?? null} onChange={v => updateSolTargetMut.mutate(v)} />
+            </div>
 
-          <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
-          {cryptoView === "cop" ? (
-            <StatRow
-              label={t("crypto.realizedGainCop")}
-              value={solSales.length > 0
-                ? <>{summary.solRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.solRealizedGainCop} /></>
-                : "—"}
-              valueColor={summary.solRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
-            />
-          ) : (
-            <StatRow
-              label={t("crypto.realizedGainUsd")}
-              value={solSales.length > 0
-                ? <>{summary.solRealizedGainUsdw >= 0 ? "+" : ""}<Money amount={summary.solRealizedGainUsdw} currency="USDW" /></>
-                : "—"}
-              valueColor={summary.solRealizedGainUsdw >= 0 ? "#059669" : "#dc2626"}
-            />
-          )}
+            <SectionLabel>{t("crypto.realizedTitle")}</SectionLabel>
+            {cryptoView === "cop" ? (
+              <StatRow
+                label={t("crypto.realizedGainCop")}
+                value={solSales.length > 0
+                  ? <>{summary.solRealizedGainCop >= 0 ? "+" : ""}<Money amount={summary.solRealizedGainCop} /></>
+                  : "—"}
+                valueColor={summary.solRealizedGainCop >= 0 ? "#059669" : "#dc2626"}
+              />
+            ) : (
+              <StatRow
+                label={t("crypto.realizedGainUsd")}
+                value={solSales.length > 0
+                  ? <>{summary.solRealizedGainUsdw >= 0 ? "+" : ""}<Money amount={summary.solRealizedGainUsdw} currency="USDW" /></>
+                  : "—"}
+                valueColor={summary.solRealizedGainUsdw >= 0 ? "#059669" : "#dc2626"}
+              />
+            )}
+          </CollapsibleDetails>
         </div>
       </div>
 
@@ -1440,6 +1449,27 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
     }}>
       {children}
     </div>
+  );
+}
+
+/** Collapses a card's secondary sections (performance/realized detail) behind a toggle so the
+ * card reads as just the essentials (held, value, %) until you ask for more — mainly to cut down
+ * on scroll depth on narrow screens, where three stacked cards each showing every row felt dense. */
+function CollapsibleDetails({ expanded, onToggle, children }: { expanded: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {expanded && children}
+      <button
+        onClick={onToggle}
+        style={{
+          marginTop: 8, padding: "4px 0", background: "none", border: "none", cursor: "pointer",
+          color: "#7c3aed", fontSize: 12, fontWeight: 600, width: "100%", textAlign: "center",
+        }}
+      >
+        {expanded ? t("crypto.hideDetails") : t("crypto.showDetails")}
+      </button>
+    </>
   );
 }
 

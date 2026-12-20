@@ -55,10 +55,42 @@ export default function InvestmentsTab() {
   const addStockMut = useAddStock();
   const removeStockMut = useRemoveStock();
 
+  const subTabLabels = {
+    summary: t("investmentsOverview.subTabSummary"),
+    funds: t("investmentsOverview.subTabFunds"),
+    transactions: t("investmentsOverview.subTabTransactions"),
+    cdts: t("investmentsOverview.subTabCdts"),
+    crypto: t("investmentsOverview.subTabCrypto"),
+    operations: t("investmentsOverview.subTabOperations"),
+  } as const;
+
   return (
     <>
+      {/* Below ~480px, the button row (6 labels) no longer fits without wrapping into several
+       * crowded rows — swap it for a single-line dropdown instead. Pure CSS (no JS breakpoint
+       * state) so there's no hydration mismatch between server and client. */}
+      <style>{`
+        .investments-subtab-select { display: none; }
+        @media (max-width: 480px) {
+          .investments-subtab-buttons { display: none !important; }
+          .investments-subtab-select { display: block !important; }
+        }
+      `}</style>
+      <select
+        className="investments-subtab-select"
+        value={subTab}
+        onChange={e => setSubTab(e.target.value as typeof subTab)}
+        style={{
+          width: "100%", marginBottom: 16, padding: "10px 12px", borderRadius: 8,
+          border: "1px solid #d1d5db", fontSize: 14, fontWeight: 600, color: "#374151", background: "#fff",
+        }}
+      >
+        {(Object.keys(subTabLabels) as Array<keyof typeof subTabLabels>).map(tab => (
+          <option key={tab} value={tab}>{subTabLabels[tab]}</option>
+        ))}
+      </select>
       {/* Sub-tabs */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, borderBottom: "2px solid #e5e7eb", flexWrap: "wrap" }}>
+      <div className="investments-subtab-buttons" style={{ display: "flex", gap: 8, marginBottom: 16, borderBottom: "2px solid #e5e7eb", flexWrap: "wrap" }}>
         {(["summary", "funds", "transactions", "cdts", "crypto", "operations"] as const).map((tab) => (
           <button
             key={tab}
@@ -76,14 +108,7 @@ export default function InvestmentsTab() {
               fontSize: 13,
             }}
           >
-            {{
-              summary: t("investmentsOverview.subTabSummary"),
-              funds: t("investmentsOverview.subTabFunds"),
-              transactions: t("investmentsOverview.subTabTransactions"),
-              cdts: t("investmentsOverview.subTabCdts"),
-              crypto: t("investmentsOverview.subTabCrypto"),
-              operations: t("investmentsOverview.subTabOperations"),
-            }[tab]}
+            {subTabLabels[tab]}
           </button>
         ))}
       </div>
