@@ -1111,7 +1111,11 @@ function ImportStatementButton({ onParsed }: { onParsed: (values: ParsedMortgage
   }
 
   return (
-    <label style={{ ...ghost, display: "inline-flex", alignItems: "center", cursor: loading ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}>
+    <label style={{
+      display: "inline-flex", alignItems: "center", padding: "6px 14px", borderRadius: 6,
+      border: "1px solid #c7d2fe", background: "#eef2ff", color: "#4338ca", fontWeight: 600,
+      fontSize: 13, cursor: loading ? "wait" : "pointer", opacity: loading ? 0.6 : 1,
+    }}>
       {loading ? t("debts.importingStatement") : t("debts.importStatement")}
       <input type="file" accept="application/pdf" onChange={handleFile} disabled={loading} style={{ display: "none" }} />
     </label>

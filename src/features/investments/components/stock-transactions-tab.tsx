@@ -525,7 +525,7 @@ function AddPricePerShareForm({ investmentId, currency, totalShares, totalCost }
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
                 <label style={{
                     display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 6,
-                    border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontWeight: 600,
+                    border: "1px solid #c7d2fe", background: "#eef2ff", color: "#4338ca", fontWeight: 600,
                     fontSize: 11, cursor: importState.status === "parsing" ? "wait" : "pointer",
                     opacity: importState.status === "parsing" ? 0.6 : 1,
                 }}>

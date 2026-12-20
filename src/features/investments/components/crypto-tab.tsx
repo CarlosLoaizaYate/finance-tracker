@@ -1638,7 +1638,11 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
 
   return (
     <div>
-      <label style={{ ...ghost, display: "inline-flex", alignItems: "center", cursor: "pointer" }}>
+      <label style={{
+        display: "inline-flex", alignItems: "center", padding: "6px 14px", borderRadius: 6,
+        border: "1px solid #c7d2fe", background: "#eef2ff", color: "#4338ca", fontWeight: 600,
+        fontSize: 13, cursor: "pointer",
+      }}>
         {t("crypto.importReceipt")}
         <input type="file" accept="image/*" multiple onChange={handleFiles} style={{ display: "none" }} />
       </label>
