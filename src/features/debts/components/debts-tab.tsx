@@ -369,6 +369,25 @@ export default function DebtsTab() {
   );
 }
 
+/** Finds the regular (non-extra), still-estimated installment this statement's period most
+ * likely belongs to, so importing a real extracto can update that guess in place instead of
+ * always creating a separate row alongside it. Matched by date falling within the statement's
+ * own period, not by balance (an estimated row rarely has one yet). */
+export function findMatchingEstimatedPayment(payments: MortgagePayment[], parsed: ParsedMortgageStatement): MortgagePayment | null {
+  const periodStart = new Date(parsed.previousBalanceDate).getTime();
+  const periodEnd = new Date(parsed.realBalanceDate).getTime() + 10 * 86400000; // a few days' grace — the cuota is usually paid shortly after the cutoff, not exactly on it
+  const candidates = payments.filter(p => {
+    if (!p.isEstimated || p.isExtra) return false;
+    const t = new Date(p.date).getTime();
+    return t >= periodStart && t <= periodEnd;
+  });
+  if (candidates.length === 0) return null;
+  // If more than one somehow qualifies, prefer the one closest to the statement's cutoff date.
+  return candidates.sort((a, b) =>
+    Math.abs(new Date(a.date).getTime() - periodEnd) - Math.abs(new Date(b.date).getTime() - periodEnd)
+  )[0];
+}
+
 function StatRow({ label: l, value, valueColor }: { label: string; value: React.ReactNode; valueColor?: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontSize: 13 }}>
@@ -385,6 +404,7 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
   const deletePaymentMut = useDeleteMortgagePayment();
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [importedValues, setImportedValues] = useState<ParsedMortgageStatement | null>(null);
+  const [matchedEstimated, setMatchedEstimated] = useState<MortgagePayment | null>(null);
 
   const summary = computeMortgageSummary(mortgage);
   const payoffDate = addMonths(mortgage.startDate, mortgage.termMonths);
@@ -597,15 +617,65 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
       <div style={{ borderTop: "1px solid #f3f4f6", marginTop: 12, paddingTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: showPaymentForm ? 12 : 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "#374151" }}>{t("debts.payments")}</div>
-          {!showPaymentForm && (
+          {!showPaymentForm && !matchedEstimated && (
             <div style={{ display: "flex", gap: 8 }}>
               <ImportStatementButton
-                onParsed={values => { setImportedValues(values); setShowPaymentForm(true); }}
+                onParsed={values => {
+                  const match = findMatchingEstimatedPayment(mortgage.payments, values);
+                  setImportedValues(values);
+                  if (match) setMatchedEstimated(match);
+                  else setShowPaymentForm(true);
+                }}
               />
               <button onClick={() => setShowPaymentForm(true)} style={btn()}>{t("debts.addPayment")}</button>
             </div>
           )}
         </div>
+
+        {matchedEstimated && importedValues && (
+          <div style={{ background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 13 }}>
+            <div style={{ marginBottom: 8, color: "#92400e" }}>
+              {t("debts.matchedEstimatedFound", { date: fmtDate(matchedEstimated.date), amount: fmtMoney(matchedEstimated.principalPaid, "COP") })}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => {
+                  updatePaymentMut.mutate({
+                    id: matchedEstimated.id,
+                    principalPaid: importedValues.principalPaid,
+                    interestPaid: importedValues.interestPaid,
+                    interestCovered: importedValues.interestCovered,
+                    insurancePaid: importedValues.insurancePaid,
+                    realBalance: importedValues.realBalance,
+                    realBalanceDate: importedValues.realBalanceDate,
+                    previousBalance: importedValues.previousBalance,
+                    previousBalanceDate: importedValues.previousBalanceDate,
+                    isEstimated: false,
+                    notes: `Período ${importedValues.previousBalanceDate} → ${importedValues.realBalanceDate}`,
+                  });
+                  setMatchedEstimated(null);
+                  setImportedValues(null);
+                }}
+                style={btn()}
+                disabled={updatePaymentMut.isPending}
+              >
+                {updatePaymentMut.isPending ? t("debts.saving") : t("debts.updateExistingPayment")}
+              </button>
+              <button
+                onClick={() => { setMatchedEstimated(null); setShowPaymentForm(true); }}
+                style={ghost}
+              >
+                {t("debts.createNewPaymentInstead")}
+              </button>
+              <button
+                onClick={() => { setMatchedEstimated(null); setImportedValues(null); }}
+                style={ghost}
+              >
+                {t("debts.cancel")}
+              </button>
+            </div>
+          </div>
+        )}
 
         {showPaymentForm && (
           <PaymentForm

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { calibratedDeltaPrincipal, computeMortgageSummary, projectRemaining } from "./debts-tab";
+import { calibratedDeltaPrincipal, computeMortgageSummary, findMatchingEstimatedPayment, projectRemaining } from "./debts-tab";
 import type { Mortgage, MortgagePayment } from "@/hooks/use-finance-data";
+import type { ParsedMortgageStatement } from "@/lib/parse-davivienda-statement";
 
 function payment(id: string, date: string, principalPaid: number, overrides: Partial<MortgagePayment> = {}): MortgagePayment {
   return {
@@ -109,5 +110,38 @@ describe("computeMortgageSummary", () => {
     const summary = computeMortgageSummary(m);
     expect(summary.lastVerifiedBalance).toBe(99_700_000);
     expect(summary.lastVerifiedDate).toBe("2026-01-15");
+  });
+});
+
+function statement(previousBalanceDate: string, realBalanceDate: string): ParsedMortgageStatement {
+  return {
+    principalPaid: 1, interestPaid: 1, interestCovered: 0, insurancePaid: 1,
+    realBalance: 1, realBalanceDate, previousBalance: 1, previousBalanceDate,
+  };
+}
+
+describe("findMatchingEstimatedPayment", () => {
+  it("matches the estimated regular cuota whose date falls within the statement's period", () => {
+    const payments = [
+      payment("p1", "2026-11-17", 2_100_000, { isExtra: true }),
+      payment("p2", "2026-12-16", 366_722, { isEstimated: true }),
+    ];
+    const match = findMatchingEstimatedPayment(payments, statement("2026-11-15", "2026-12-15"));
+    expect(match?.id).toBe("p2");
+  });
+
+  it("ignores an estimated row that's an extra payment, not the regular cuota", () => {
+    const payments = [payment("p1", "2026-12-16", 2_000_000, { isExtra: true, isEstimated: true })];
+    expect(findMatchingEstimatedPayment(payments, statement("2026-11-15", "2026-12-15"))).toBeNull();
+  });
+
+  it("ignores a payment that's already confirmed (not estimated)", () => {
+    const payments = [payment("p1", "2026-12-16", 366_722, { isEstimated: false })];
+    expect(findMatchingEstimatedPayment(payments, statement("2026-11-15", "2026-12-15"))).toBeNull();
+  });
+
+  it("ignores an estimated payment from a different period", () => {
+    const payments = [payment("p1", "2026-09-16", 377_292, { isEstimated: true })];
+    expect(findMatchingEstimatedPayment(payments, statement("2026-11-15", "2026-12-15"))).toBeNull();
   });
 });
