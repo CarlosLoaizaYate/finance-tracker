@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PDFParse } from "pdf-parse";
+import { DOMMatrix, ImageData, Path2D } from "@napi-rs/canvas";
 import { getAuthUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
 import { parseDaviviendaStatement } from "@/lib/parse-davivienda-statement";
+
+// pdf-parse normally gets these from a worker thread that sets them up internally, but that
+// worker fails to spin up in Vercel's serverless runtime, and pdfjs-dist falls back to running
+// inline on the main thread — where these were never polyfilled, so text extraction throws
+// "DOMMatrix is not defined" before it ever reaches our own parsing logic.
+if (typeof globalThis.DOMMatrix === "undefined") {
+  Object.assign(globalThis, { DOMMatrix, ImageData, Path2D });
+}
 
 export async function POST(req: NextRequest) {
   try {
