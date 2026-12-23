@@ -642,13 +642,15 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
                 onClick={() => {
                   updatePaymentMut.mutate({
                     id: matchedEstimated.id,
-                    principalPaid: importedValues.principalPaid,
-                    interestPaid: importedValues.interestPaid,
-                    interestCovered: importedValues.interestCovered,
-                    insurancePaid: importedValues.insurancePaid,
-                    realBalance: importedValues.realBalance,
+                    // Rounded: these fields are whole-peso Ints in storage, and a parsed
+                    // statement's amounts are floats with cents.
+                    principalPaid: Math.round(importedValues.principalPaid),
+                    interestPaid: Math.round(importedValues.interestPaid),
+                    interestCovered: Math.round(importedValues.interestCovered),
+                    insurancePaid: Math.round(importedValues.insurancePaid),
+                    realBalance: Math.round(importedValues.realBalance),
                     realBalanceDate: importedValues.realBalanceDate,
-                    previousBalance: importedValues.previousBalance,
+                    previousBalance: Math.round(importedValues.previousBalance),
                     previousBalanceDate: importedValues.previousBalanceDate,
                     isEstimated: false,
                     notes: `Período ${importedValues.previousBalanceDate} → ${importedValues.realBalanceDate}`,
@@ -1204,23 +1206,28 @@ function PaymentForm({ lastPayment, initialValues, onSave, onCancel, loading }: 
   const { t } = useTranslation();
   const [date, setDate] = useState(initialValues?.realBalanceDate ?? todayInput());
   const [isExtra, setIsExtra] = useState(false);
+  // A parsed statement's amounts are floats with cents (COP storage is whole pesos anyway, so
+  // these round cleanly) — formatCopInput strips "." as if it were a thousands separator, so
+  // feeding it "373773.83" directly corrupts the value into "37.377.383" (COP amounts from
+  // lastPayment are already whole-peso ints with no "." to begin with, so only this path needs it).
+  const roundedCop = (n: number) => formatCopInput(String(Math.round(n)));
   const [principalPaid, setPrincipalPaid] = useState(
-    initialValues ? formatCopInput(String(initialValues.principalPaid))
+    initialValues ? roundedCop(initialValues.principalPaid)
       : lastPayment ? formatCopInput(String(lastPayment.principalPaid)) : ""
   );
   const [interestPaid, setInterestPaid] = useState(
-    initialValues ? formatCopInput(String(initialValues.interestPaid))
+    initialValues ? roundedCop(initialValues.interestPaid)
       : lastPayment ? formatCopInput(String(lastPayment.interestPaid)) : "0"
   );
   const [interestCovered, setInterestCovered] = useState(
-    initialValues ? formatCopInput(String(initialValues.interestCovered))
+    initialValues ? roundedCop(initialValues.interestCovered)
       : lastPayment ? formatCopInput(String(lastPayment.interestCovered)) : "0"
   );
   const [insurancePaid, setInsurancePaid] = useState(
-    initialValues ? formatCopInput(String(initialValues.insurancePaid))
+    initialValues ? roundedCop(initialValues.insurancePaid)
       : lastPayment ? formatCopInput(String(lastPayment.insurancePaid)) : "0"
   );
-  const [realBalance, setRealBalance] = useState(initialValues ? formatCopInput(String(initialValues.realBalance)) : "");
+  const [realBalance, setRealBalance] = useState(initialValues ? roundedCop(initialValues.realBalance) : "");
   const [realBalanceDate, setRealBalanceDate] = useState(initialValues?.realBalanceDate ?? "");
   const [notes, setNotes] = useState(initialValues ? t("debts.importedFromStatementNote") : "");
 
