@@ -1331,7 +1331,7 @@ export function useUpdateMortgagePayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: {
-      id: string; principalPaid?: number; interestPaid?: number;
+      id: string; date?: string; principalPaid?: number; interestPaid?: number;
       interestCovered?: number; insurancePaid?: number; realBalance?: number; realBalanceDate?: string;
       previousBalance?: number; previousBalanceDate?: string; isEstimated?: boolean; notes?: string;
     }) => put(`/api/mortgage-payments/${data.id}`, data),

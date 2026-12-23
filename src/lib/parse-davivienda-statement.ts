@@ -20,6 +20,11 @@ export interface ParsedMortgageStatement {
   realBalanceDate: string; // ISO yyyy-mm-dd
   previousBalance: number;
   previousBalanceDate: string; // ISO yyyy-mm-dd
+  // The date the regular cuota was actually deducted (from the movements table's TRANSFERENCIA
+  // row) — not the same as realBalanceDate (the period's cutoff). Usually lands shortly after
+  // previousBalanceDate, not near realBalanceDate. Null if the movements table has no such row
+  // yet (e.g. the statement was pulled before that cuota posted).
+  paymentDate: string | null;
 }
 
 function toAmount(raw: string): number {
@@ -64,6 +69,16 @@ function dateAfter(text: string, label: string, window = 60): string | null {
   return m ? parseSpanishDate(m[1], m[2], m[3]) : null;
 }
 
+/** Finds the regular cuota's own payment date in the movements table, e.g.
+ * "18Nov2026 $908,000.00 00786886 TRANSFERENCIA Z" -> "2026-11-18". Distinct from ABONO
+ * EXTRAORDI (an extra payment, tracked as its own separate record) and NC COBERTURA (the rate
+ * subsidy credit, already reflected in interestCovered) rows that can appear alongside it. */
+function paymentDateFromMovements(text: string): string | null {
+  const m = text.match(/(\d{1,2})([A-Za-z]{3})(\d{4})\s+\$?[\d.,]+\s+\d+\s+TRANSFERENCIA/i);
+  if (!m) return null;
+  return parseSpanishDate(m[2], m[1], m[3]);
+}
+
 export function parseDaviviendaStatement(text: string): ParsedMortgageStatement | null {
   if (!/Extracto Cr[ée]dito Hipotecario/i.test(text)) return null;
 
@@ -99,5 +114,6 @@ export function parseDaviviendaStatement(text: string): ParsedMortgageStatement 
     realBalanceDate,
     previousBalance,
     previousBalanceDate,
+    paymentDate: paymentDateFromMovements(text),
   };
 }

@@ -52,9 +52,19 @@ describe("parseDaviviendaStatement", () => {
     expect(result!.previousBalanceDate).toBe("2026-10-15");
     expect(result!.realBalance).toBeCloseTo(51234558.43, 2);
     expect(result!.realBalanceDate).toBe("2026-11-15");
+    // The regular cuota's own TRANSFERENCIA posted 16Oct2026 — well before the period's own
+    // Nov. 15 cutoff, not on or near it.
+    expect(result!.paymentDate).toBe("2026-10-16");
   });
 
   it("returns null for text that isn't this statement type", () => {
     expect(parseDaviviendaStatement("some unrelated PDF text")).toBeNull();
+  });
+
+  it("falls back to a null paymentDate when the movements table has no TRANSFERENCIA row yet", () => {
+    const noMovements = SAMPLE_STATEMENT_TEXT.replace(/16Oct2026 \$776,414\.00 00816179 TRANSFERENCIA Z\n/, "");
+    const result = parseDaviviendaStatement(noMovements);
+    expect(result).not.toBeNull();
+    expect(result!.paymentDate).toBeNull();
   });
 });

@@ -116,7 +116,7 @@ describe("computeMortgageSummary", () => {
 function statement(previousBalanceDate: string, realBalanceDate: string): ParsedMortgageStatement {
   return {
     principalPaid: 1, interestPaid: 1, interestCovered: 0, insurancePaid: 1,
-    realBalance: 1, realBalanceDate, previousBalance: 1, previousBalanceDate,
+    realBalance: 1, realBalanceDate, previousBalance: 1, previousBalanceDate, paymentDate: null,
   };
 }
 

@@ -5,6 +5,7 @@ import { getAuthUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
 
 const updateSchema = z.object({
+  date: z.string().optional(),
   principalPaid: z.number().optional(),
   interestPaid: z.number().optional(),
   interestCovered: z.number().optional(),
@@ -33,6 +34,7 @@ export async function PUT(
 
     const body = updateSchema.parse(await req.json());
     const data: Record<string, unknown> = {};
+    if (body.date              !== undefined) data.date             = new Date(body.date);
     if (body.principalPaid    !== undefined) data.principalPaid    = body.principalPaid;
     if (body.interestPaid     !== undefined) data.interestPaid     = body.interestPaid;
     if (body.interestCovered  !== undefined) data.interestCovered  = body.interestCovered;

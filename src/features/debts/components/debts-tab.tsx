@@ -642,6 +642,9 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
                 onClick={() => {
                   updatePaymentMut.mutate({
                     id: matchedEstimated.id,
+                    // The estimated row's guessed date is replaced with the real payment date
+                    // from the movements table, when the statement has one.
+                    date: importedValues.paymentDate ?? matchedEstimated.date,
                     // Rounded: these fields are whole-peso Ints in storage, and a parsed
                     // statement's amounts are floats with cents.
                     principalPaid: Math.round(importedValues.principalPaid),
@@ -1204,7 +1207,9 @@ function PaymentForm({ lastPayment, initialValues, onSave, onCancel, loading }: 
   loading: boolean;
 }) {
   const { t } = useTranslation();
-  const [date, setDate] = useState(initialValues?.realBalanceDate ?? todayInput());
+  // realBalanceDate is only a fallback — it's the statement's own cutoff, not when the cuota
+  // was actually paid (paymentDate, from the movements table, usually lands well before it).
+  const [date, setDate] = useState(initialValues?.paymentDate ?? initialValues?.realBalanceDate ?? todayInput());
   const [isExtra, setIsExtra] = useState(false);
   // A parsed statement's amounts are floats with cents (COP storage is whole pesos anyway, so
   // these round cleanly) — formatCopInput strips "." as if it were a thousands separator, so
