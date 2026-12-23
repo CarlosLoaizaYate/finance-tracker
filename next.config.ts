@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? "",
     NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
   },
+  // pdfjs-dist loads its worker script with a dynamic import, which Vercel's build-time file
+  // tracing doesn't follow — the file exists in node_modules but never makes it into the
+  // deployed function, so it 404s only in production, never in a local `next build`+`next start`
+  // (where the full node_modules is still on disk).
+  outputFileTracingIncludes: {
+    "/api/mortgages/parse-statement": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+  },
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
