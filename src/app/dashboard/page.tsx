@@ -132,6 +132,14 @@ function DashboardContent() {
             {year} · COP ·
             <span style={{ color: "#6366f1", fontWeight: 600 }}> {t("common.clickPurpleCell")}</span>
           </p>
+          {process.env.NEXT_PUBLIC_COMMIT_SHA && (
+            <p
+              style={{ margin: "2px 0 0", color: "#d1d5db", fontSize: 10, fontFamily: "monospace" }}
+              title={`Built ${new Date(process.env.NEXT_PUBLIC_BUILD_TIME ?? "").toLocaleString()} · commit ${process.env.NEXT_PUBLIC_COMMIT_SHA}`}
+            >
+              {process.env.NEXT_PUBLIC_COMMIT_SHA.slice(0, 7)}
+            </p>
+          )}
         </div>
 
         {/* Tabs */}
