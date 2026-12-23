@@ -16,7 +16,9 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const parser = new PDFParse({ data: buffer });
+    // Davivienda's mortgage statements are password-protected (the account holder's cédula) —
+    // without it, pdf-parse throws before parseDaviviendaStatement ever gets a chance to run.
+    const parser = new PDFParse({ data: buffer, password: process.env.DAVIVIENDA_PDF_PASSWORD });
     const { text } = await parser.getText();
 
     const parsed = parseDaviviendaStatement(text);
