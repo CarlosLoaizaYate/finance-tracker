@@ -973,6 +973,15 @@ export function useAddUsdwPurchase() {
   });
 }
 
+export function useUpdateUsdwPurchase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; copAmount?: number; commissionCop?: number; usdwAmount?: number; notes?: string }) =>
+      put(`/api/usdw-purchases/${id}`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usdw-purchases"] }),
+  });
+}
+
 export function useDeleteUsdwPurchase() {
   const qc = useQueryClient();
   return useMutation({
@@ -1002,6 +1011,15 @@ export function useUpdateUsdwSaleIsExpense() {
   return useMutation({
     mutationFn: ({ id, isExpense }: { id: string; isExpense: boolean }) =>
       patch(`/api/usdw-sales/${id}`, { isExpense }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usdw-sales"] }),
+  });
+}
+
+export function useUpdateUsdwSale() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; usdwAmount?: number; commissionCop?: number; copReceived?: number; isExpense?: boolean; notes?: string }) =>
+      put(`/api/usdw-sales/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["usdw-sales"] }),
   });
 }
@@ -1036,6 +1054,15 @@ export function useAddBtcPurchase() {
   });
 }
 
+export function useUpdateBtcPurchase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; usdwAmount?: number; commissionUsdw?: number; btcPriceUsdw?: number; btcAmount?: number; notes?: string }) =>
+      put(`/api/btc-purchases/${id}`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["btc-purchases"] }),
+  });
+}
+
 export function useDeleteBtcPurchase() {
   const qc = useQueryClient();
   return useMutation({
@@ -1062,6 +1089,15 @@ export function useAddSolPurchase() {
       solAmount: number;
       notes?: string;
     }) => post("/api/sol-purchases", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sol-purchases"] }),
+  });
+}
+
+export function useUpdateSolPurchase() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; usdwAmount?: number; commissionUsdw?: number; solPriceUsdw?: number; solAmount?: number; notes?: string }) =>
+      put(`/api/sol-purchases/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sol-purchases"] }),
   });
 }
@@ -1096,6 +1132,15 @@ export function useAddBtcSale() {
   });
 }
 
+export function useUpdateBtcSale() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; btcAmount?: number; commissionUsdw?: number; btcPriceUsdw?: number; usdwReceived?: number; notes?: string }) =>
+      put(`/api/btc-sales/${id}`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["btc-sales"] }),
+  });
+}
+
 export function useDeleteBtcSale() {
   const qc = useQueryClient();
   return useMutation({
@@ -1122,6 +1167,15 @@ export function useAddSolSale() {
       usdwReceived: number;
       notes?: string;
     }) => post("/api/sol-sales", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sol-sales"] }),
+  });
+}
+
+export function useUpdateSolSale() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string; date?: string; solAmount?: number; commissionUsdw?: number; solPriceUsdw?: number; usdwReceived?: number; notes?: string }) =>
+      put(`/api/sol-sales/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sol-sales"] }),
   });
 }

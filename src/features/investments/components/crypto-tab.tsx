@@ -4,22 +4,28 @@ import { useState, useMemo } from "react";
 import {
   useUsdwPurchases,
   useAddUsdwPurchase,
+  useUpdateUsdwPurchase,
   useDeleteUsdwPurchase,
   useUsdwSales,
   useAddUsdwSale,
+  useUpdateUsdwSale,
   useUpdateUsdwSaleIsExpense,
   useDeleteUsdwSale,
   useBtcPurchases,
   useAddBtcPurchase,
+  useUpdateBtcPurchase,
   useDeleteBtcPurchase,
   useSolPurchases,
   useAddSolPurchase,
+  useUpdateSolPurchase,
   useDeleteSolPurchase,
   useBtcSales,
   useAddBtcSale,
+  useUpdateBtcSale,
   useDeleteBtcSale,
   useSolSales,
   useAddSolSale,
+  useUpdateSolSale,
   useDeleteSolSale,
   useCryptoSnapshots,
   useUpsertCryptoSnapshot,
@@ -575,17 +581,23 @@ export default function CryptoTab() {
   const { data: settings } = useCryptoSettings();
 
   const addUsdwMut = useAddUsdwPurchase();
+  const updateUsdwMut = useUpdateUsdwPurchase();
   const deleteUsdwMut = useDeleteUsdwPurchase();
   const addUsdwSaleMut = useAddUsdwSale();
+  const updateUsdwSaleMut = useUpdateUsdwSale();
   const updateUsdwSaleIsExpenseMut = useUpdateUsdwSaleIsExpense();
   const deleteUsdwSaleMut = useDeleteUsdwSale();
   const addBtcMut = useAddBtcPurchase();
+  const updateBtcMut = useUpdateBtcPurchase();
   const deleteBtcMut = useDeleteBtcPurchase();
   const addSolMut = useAddSolPurchase();
+  const updateSolMut = useUpdateSolPurchase();
   const deleteSolMut = useDeleteSolPurchase();
   const addBtcSaleMut = useAddBtcSale();
+  const updateBtcSaleMut = useUpdateBtcSale();
   const deleteBtcSaleMut = useDeleteBtcSale();
   const addSolSaleMut = useAddSolSale();
+  const updateSolSaleMut = useUpdateSolSale();
   const deleteSolSaleMut = useDeleteSolSale();
   const upsertSnapMut = useUpsertCryptoSnapshot();
   const deleteSnapMut = useDeleteCryptoSnapshot();
@@ -695,6 +707,64 @@ export default function CryptoTab() {
     }
   }
 
+  function handleReceiptUpdate(parsed: ParsedWeniaReceipt, matchId: string) {
+    const notes = `Wenia #${parsed.receiptNumber}`;
+    switch (parsed.kind) {
+      case "usdw-purchase":
+        updateUsdwMut.mutate({ id: matchId, date: parsed.date, copAmount: parsed.copAmount, commissionCop: parsed.commissionCop, usdwAmount: parsed.usdwAmount, notes });
+        break;
+      case "usdw-sale":
+        updateUsdwSaleMut.mutate({ id: matchId, date: parsed.date, usdwAmount: parsed.usdwAmount, commissionCop: parsed.commissionCop, copReceived: parsed.copReceived, isExpense: !!parsed.estimated, notes });
+        break;
+      case "btc-purchase":
+        updateBtcMut.mutate({ id: matchId, date: parsed.date, usdwAmount: parsed.usdwAmount, commissionUsdw: parsed.commissionUsdw, btcPriceUsdw: parsed.btcPriceUsdw, btcAmount: parsed.btcAmount, notes });
+        break;
+      case "btc-sale":
+        updateBtcSaleMut.mutate({ id: matchId, date: parsed.date, btcAmount: parsed.btcAmount, commissionUsdw: parsed.commissionUsdw, btcPriceUsdw: parsed.btcPriceUsdw, usdwReceived: parsed.usdwReceived, notes });
+        break;
+      case "sol-purchase":
+        updateSolMut.mutate({ id: matchId, date: parsed.date, usdwAmount: parsed.usdwAmount, commissionUsdw: parsed.commissionUsdw, solPriceUsdw: parsed.solPriceUsdw, solAmount: parsed.solAmount, notes });
+        break;
+      case "sol-sale":
+        updateSolSaleMut.mutate({ id: matchId, date: parsed.date, solAmount: parsed.solAmount, commissionUsdw: parsed.commissionUsdw, solPriceUsdw: parsed.solPriceUsdw, usdwReceived: parsed.usdwReceived, notes });
+        break;
+    }
+  }
+
+  // Detects a probable pre-existing manual entry for the same transaction a receipt is about
+  // to import, so the user can update it in place instead of creating a duplicate row.
+  function findManualMatch(parsed: ParsedWeniaReceipt): ManualMatch | null {
+    switch (parsed.kind) {
+      case "usdw-purchase": {
+        const m = findMatchingManualEntry(usdwPurchases, parsed.date, parsed.copAmount, r => r.copAmount);
+        return m ? { id: m.id, date: m.date, amount: m.copAmount, currency: "COP" } : null;
+      }
+      case "usdw-sale": {
+        const m = findMatchingManualEntry(usdwSales, parsed.date, parsed.copReceived, r => r.copReceived);
+        return m ? { id: m.id, date: m.date, amount: m.copReceived, currency: "COP" } : null;
+      }
+      case "btc-purchase": {
+        const m = findMatchingManualEntry(btcPurchases, parsed.date, parsed.usdwAmount, r => r.usdwAmount);
+        return m ? { id: m.id, date: m.date, amount: m.usdwAmount, currency: "USDW" } : null;
+      }
+      case "btc-sale": {
+        const m = findMatchingManualEntry(btcSales, parsed.date, parsed.usdwReceived, r => r.usdwReceived);
+        return m ? { id: m.id, date: m.date, amount: m.usdwReceived, currency: "USDW" } : null;
+      }
+      case "sol-purchase": {
+        const m = findMatchingManualEntry(solPurchases, parsed.date, parsed.usdwAmount, r => r.usdwAmount);
+        return m ? { id: m.id, date: m.date, amount: m.usdwAmount, currency: "USDW" } : null;
+      }
+      case "sol-sale": {
+        const m = findMatchingManualEntry(solSales, parsed.date, parsed.usdwReceived, r => r.usdwReceived);
+        return m ? { id: m.id, date: m.date, amount: m.usdwReceived, currency: "USDW" } : null;
+      }
+      case "usdw-spend":
+      case "usdw-buy-nocop":
+        return null;
+    }
+  }
+
   return (
     <>
       {/* Below ~480px a multi-column table either cuts off values or forces horizontal scroll
@@ -707,7 +777,7 @@ export default function CryptoTab() {
           .crypto-table-cards { display: block !important; }
         }
       `}</style>
-      <ImportReceiptButton onSave={handleReceiptSave} existingReceiptNumbers={existingReceiptNumbers} />
+      <ImportReceiptButton onSave={handleReceiptSave} onUpdateMatch={handleReceiptUpdate} findManualMatch={findManualMatch} existingReceiptNumbers={existingReceiptNumbers} />
       {/* Position summary */}
       <div style={{ ...card, marginBottom: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 12 }}>{t("crypto.positionTitle")}</div>
@@ -1580,13 +1650,41 @@ interface ReceiptRow {
   // Lets you correct a `copReceived` valued at today's live rate (see "estimated" on
   // ParsedWeniaReceipt) before saving, e.g. when importing a receipt well after the fact.
   copOverride?: string;
+  // A probable pre-existing manual entry for the same transaction (see findMatchingManualEntry).
+  // null once the user has chosen to save as a new entry instead of updating the match.
+  manualMatch?: ManualMatch | null;
 }
+
+/** Finds a manually-entered purchase/sale that's probably the same transaction a receipt is
+ * about to import — same calendar day, and its own key amount within ~2% (manual entries get
+ * rounded differently than what OCR reads off the receipt). Rows already tagged with a Wenia
+ * receipt number are skipped — that case is handled separately, by exact receipt-number match. */
+export function findMatchingManualEntry<T extends { id: string; date: string; notes: string }>(
+  rows: T[],
+  targetDate: string,
+  targetAmount: number,
+  amountOf: (row: T) => number
+): T | null {
+  const targetDay = new Date(targetDate).toISOString().slice(0, 10);
+  const candidates = rows.filter(r => {
+    if (/Wenia #\d+/.test(r.notes)) return false;
+    if (new Date(r.date).toISOString().slice(0, 10) !== targetDay) return false;
+    const tolerance = Math.max(0.0001, 0.02 * Math.abs(targetAmount));
+    return Math.abs(amountOf(r) - targetAmount) <= tolerance;
+  });
+  if (candidates.length === 0) return null;
+  return candidates.sort((a, b) => Math.abs(amountOf(a) - targetAmount) - Math.abs(amountOf(b) - targetAmount))[0];
+}
+
+interface ManualMatch { id: string; date: string; amount: number; currency: string }
 
 /** Lets you photograph a Wenia "Transacción exitosa" receipt instead of typing the purchase/sale
  * in by hand — OCR (free, local, via tesseract.js) reads the amounts, then you just confirm
  * before it's saved. Accepts several images at once since receipts come one-per-transaction. */
-function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
+function ImportReceiptButton({ onSave, onUpdateMatch, findManualMatch, existingReceiptNumbers }: {
   onSave: (parsed: ParsedWeniaReceipt) => void;
+  onUpdateMatch: (parsed: ParsedWeniaReceipt, matchId: string) => void;
+  findManualMatch: (parsed: ParsedWeniaReceipt) => ManualMatch | null;
   existingReceiptNumbers: Set<string>;
 }) {
   const { t } = useTranslation();
@@ -1610,7 +1708,9 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
             setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "error", error: data.error ?? t("crypto.importReceiptFailed") } : r));
             return;
           }
-          setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "ready", parsed: data as ParsedWeniaReceipt } : r));
+          const parsed = data as ParsedWeniaReceipt;
+          const manualMatch = findManualMatch(parsed);
+          setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "ready", parsed, manualMatch } : r));
         } catch {
           setRows(prev => prev.map(r => r.id === rowId ? { ...r, status: "error", error: t("crypto.importReceiptFailed") } : r));
         }
@@ -1684,27 +1784,54 @@ function ImportReceiptButton({ onSave, existingReceiptNumbers }: {
                       {duplicate && row.status === "ready" && (
                         <div style={{ color: "#d97706", fontSize: 11 }}>{t("crypto.importReceiptDuplicate")}</div>
                       )}
+                      {!duplicate && row.manualMatch && row.status === "ready" && (
+                        <div style={{ marginTop: 4, color: "#d97706", fontSize: 11 }}>
+                          {t("crypto.manualMatchFound", { date: fmtDate(row.manualMatch.date), amount: row.manualMatch.amount.toLocaleString("es-CO"), currency: row.manualMatch.currency })}
+                        </div>
+                      )}
                       {row.status === "saved" && <div style={{ color: "#059669", fontSize: 11 }}>{t("crypto.importReceiptSaved")}</div>}
                     </>
                   )}
                 </div>
                 <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                  {row.status === "ready" && (
-                    <button
-                      onClick={() => {
-                        const parsed = row.parsed!;
-                        let toSave = parsed;
-                        if (row.copOverride) {
-                          if (parsed.kind === "usdw-sale") toSave = { ...parsed, copReceived: Number(row.copOverride) || parsed.copReceived };
-                          else if (parsed.kind === "usdw-purchase") toSave = { ...parsed, copAmount: Number(row.copOverride) || parsed.copAmount };
-                        }
-                        onSave(toSave);
-                        setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r));
-                      }}
-                      style={{ ...btn(), opacity: duplicate ? 0.5 : 1 }}
-                      disabled={duplicate}
-                    >{t("crypto.save")}</button>
-                  )}
+                  {row.status === "ready" && (() => {
+                    const parsed = row.parsed!;
+                    function withOverride(): ParsedWeniaReceipt {
+                      let toSave = parsed;
+                      if (row.copOverride) {
+                        if (parsed.kind === "usdw-sale") toSave = { ...parsed, copReceived: Number(row.copOverride) || parsed.copReceived };
+                        else if (parsed.kind === "usdw-purchase") toSave = { ...parsed, copAmount: Number(row.copOverride) || parsed.copAmount };
+                      }
+                      return toSave;
+                    }
+                    if (!duplicate && row.manualMatch) {
+                      return (
+                        <>
+                          <button
+                            onClick={() => {
+                              onUpdateMatch(withOverride(), row.manualMatch!.id);
+                              setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r));
+                            }}
+                            style={btn()}
+                          >{t("crypto.replaceExisting")}</button>
+                          <button
+                            onClick={() => setRows(prev => prev.map(r => r.id === row.id ? { ...r, manualMatch: null } : r))}
+                            style={{ ...btn(), background: "#fff", color: "#4338ca" }}
+                          >{t("crypto.createNewInstead")}</button>
+                        </>
+                      );
+                    }
+                    return (
+                      <button
+                        onClick={() => {
+                          onSave(withOverride());
+                          setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: "saved" } : r));
+                        }}
+                        style={{ ...btn(), opacity: duplicate ? 0.5 : 1 }}
+                        disabled={duplicate}
+                      >{t("crypto.save")}</button>
+                    );
+                  })()}
                   <button
                     onClick={() => setRows(prev => prev.filter(r => r.id !== row.id))}
                     style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db", fontSize: 11 }}

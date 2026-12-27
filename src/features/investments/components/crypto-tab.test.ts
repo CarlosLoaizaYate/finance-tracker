@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeSummary, computeCryptoValueAtMonth } from "./crypto-tab";
+import { computeSummary, computeCryptoValueAtMonth, findMatchingManualEntry } from "./crypto-tab";
 import type { UsdwPurchase, BtcPurchase, SolPurchase, BtcSale, UsdwSale, CryptoSnapshot } from "@/hooks/use-finance-data";
 
 // Minimal fixture builders — only the fields each calculation actually reads matter.
@@ -93,5 +93,30 @@ describe("computeCryptoValueAtMonth", () => {
 
     expect(beforeBuy.btcValue).toBe(0);
     expect(afterBuy.btcValue).toBeGreaterThan(0);
+  });
+});
+
+describe("findMatchingManualEntry", () => {
+  it("matches a manual entry on the same day within ~2% of the target amount", () => {
+    const rows = [usdw("u1", "2026-11-18", 999_000, 293.7)];
+    const match = findMatchingManualEntry(rows, "2026-11-18", 999_046.98, r => r.copAmount);
+    expect(match?.id).toBe("u1");
+  });
+
+  it("ignores rows already tagged with a Wenia receipt number", () => {
+    const rows = [{ ...usdw("u1", "2026-11-18", 999_000, 293.7), notes: "Wenia #662451" }];
+    const match = findMatchingManualEntry(rows, "2026-11-18", 999_046.98, r => r.copAmount);
+    expect(match).toBeNull();
+  });
+
+  it("does not match a different day or an amount outside tolerance", () => {
+    const rows = [usdw("u1", "2026-11-17", 999_000, 293.7), usdw("u2", "2026-11-18", 500_000, 150)];
+    expect(findMatchingManualEntry(rows, "2026-11-18", 999_046.98, r => r.copAmount)).toBeNull();
+  });
+
+  it("picks the closest amount when several rows match the same day", () => {
+    const rows = [usdw("u1", "2026-11-18", 990_000, 290), usdw("u2", "2026-11-18", 999_000, 293.7)];
+    const match = findMatchingManualEntry(rows, "2026-11-18", 999_046.98, r => r.copAmount);
+    expect(match?.id).toBe("u2");
   });
 });
