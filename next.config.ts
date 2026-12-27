@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   // (where the full node_modules is still on disk).
   outputFileTracingIncludes: {
     "/api/mortgages/parse-statement": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    // The bundled OCR language file (src/lib/ocr-worker.ts) is only ever referenced by a path
+    // string built at runtime, so build-time tracing won't pick it up on its own either.
+    "/api/crypto/parse-receipt": ["./src/lib/tessdata/spa.traineddata"],
+    "/api/funds/parse-snapshot": ["./src/lib/tessdata/spa.traineddata"],
+    "/api/stocks/parse-price": ["./src/lib/tessdata/spa.traineddata"],
   },
 };
 

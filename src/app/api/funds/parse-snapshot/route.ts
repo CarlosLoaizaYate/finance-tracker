@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createWorker } from "tesseract.js";
+import { createOcrWorker } from "@/lib/ocr-worker";
 import { getAuthUser } from "@/lib/auth";
 import { apiError } from "@/lib/api-error";
 import { parseFundSnapshot } from "@/lib/parse-fund-snapshot";
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const worker = await createWorker("spa");
+    const worker = await createOcrWorker();
     const { data: { text } } = await worker.recognize(buffer);
     await worker.terminate();
 

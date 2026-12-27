@@ -42,5 +42,7 @@ next-env.d.ts
 
 /src/generated/prisma
 
-# tesseract.js OCR language data, cached locally at runtime
+# tesseract.js OCR language data, cached locally at runtime — except the copy deliberately
+# bundled into the app so OCR doesn't depend on a CDN download at request time
 *.traineddata
+!/src/lib/tessdata/spa.traineddata

@@ -30,7 +30,16 @@ export type ParsedWeniaReceipt =
 
 interface AmountMatch { amount: number; symbol: string }
 
-const SYMBOL_RE = "(USDW|BTC|SOL|COP)";
+// "COPW" (seen on some receipts, apparently Wenia's own internal token for pesos) is treated as
+// plain COP — it has to come before "COP" in the alternation or the regex stops at "COP" and
+// never captures the trailing "W", which would still work by accident (the "W" is just left
+// over in the string, unmatched) but this way the symbol itself comes out normalized.
+const SYMBOL_RE = "(USDW|BTC|SOL|COPW|COP)";
+
+function normalizeSymbol(raw: string): string {
+  const upper = raw.toUpperCase();
+  return upper === "COPW" ? "COP" : upper;
+}
 
 function amountAfter(text: string, label: string, window = 60): AmountMatch | null {
   const idx = text.search(label);
@@ -38,7 +47,7 @@ function amountAfter(text: string, label: string, window = 60): AmountMatch | nu
   const slice = text.slice(idx, idx + window);
   const m = slice.match(new RegExp(`([\\d.,]+)\\s*${SYMBOL_RE}`, "i"));
   if (!m) return null;
-  return { amount: parse(m[1]), symbol: m[2].toUpperCase() };
+  return { amount: parse(m[1]), symbol: normalizeSymbol(m[2]) };
 }
 
 export function parseWeniaReceipt(text: string): ParsedWeniaReceipt | null {

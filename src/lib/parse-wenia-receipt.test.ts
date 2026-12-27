@@ -1,6 +1,21 @@
 import { describe, it, expect } from "vitest";
 import { parseWeniaReceipt } from "./parse-wenia-receipt";
 
+// Real OCR output from a USDW purchase whose peso amounts are tagged "COPW", not plain "COP".
+const USDW_PURCHASE_COPW = `Transacción exitosa $
+Comprobante N* 662451
+24/12/2026 8:54 AM
+Recibiste
+293,7 USDW
+
+Datos de la transacción
+
+Comisión 0 USDW
+Monto de destino 293,7 USDW
+Monto de origen 999.046,98 COPW
+Precio 3.401,59 COPW
+`;
+
 // Real OCR output (tesseract.js) from actual Wenia "Transacción exitosa" screenshots.
 const SOL_PURCHASE_1 = `
 05:49 E 7
@@ -125,5 +140,17 @@ describe("parseWeniaReceipt", () => {
 
   it("returns null for text that isn't a Wenia receipt", () => {
     expect(parseWeniaReceipt("some unrelated screenshot text")).toBeNull();
+  });
+
+  it("recognizes COPW as plain COP on a USDW purchase", () => {
+    const result = parseWeniaReceipt(USDW_PURCHASE_COPW);
+    expect(result).toEqual({
+      kind: "usdw-purchase",
+      date: "2026-12-24",
+      receiptNumber: "662451",
+      copAmount: 999046.98,
+      commissionCop: 0,
+      usdwAmount: 293.7,
+    });
   });
 });
