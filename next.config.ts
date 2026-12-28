@@ -25,11 +25,15 @@ const nextConfig: NextConfig = {
   // (where the full node_modules is still on disk).
   outputFileTracingIncludes: {
     "/api/mortgages/parse-statement": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
-    // The bundled OCR language file (src/lib/ocr-worker.ts) is only ever referenced by a path
-    // string built at runtime, so build-time tracing won't pick it up on its own either.
-    "/api/crypto/parse-receipt": ["./src/lib/tessdata/spa.traineddata"],
-    "/api/funds/parse-snapshot": ["./src/lib/tessdata/spa.traineddata"],
-    "/api/stocks/parse-price": ["./src/lib/tessdata/spa.traineddata"],
+    // Two separate tesseract.js dependencies are each loaded via a dynamic, runtime-computed
+    // `require()` (a path string built from a cachePath/feature-detection result, not a static
+    // import) — build-time tracing only follows static imports, so without this both are silently
+    // missing from the deployed function: the bundled OCR language file (src/lib/ocr-worker.ts),
+    // and the WASM engine itself, whichever SIMD variant tesseract.js's own feature detection
+    // picks at request time (we only ever use OEM.LSTM_ONLY, so only the "-lstm" cores apply).
+    "/api/crypto/parse-receipt": ["./src/lib/tessdata/spa.traineddata", "./node_modules/tesseract.js-core/tesseract-core-*lstm*"],
+    "/api/funds/parse-snapshot": ["./src/lib/tessdata/spa.traineddata", "./node_modules/tesseract.js-core/tesseract-core-*lstm*"],
+    "/api/stocks/parse-price": ["./src/lib/tessdata/spa.traineddata", "./node_modules/tesseract.js-core/tesseract-core-*lstm*"],
   },
 };
 
