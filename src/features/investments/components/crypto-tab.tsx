@@ -1678,6 +1678,35 @@ export function findMatchingManualEntry<T extends { id: string; date: string; no
 
 interface ManualMatch { id: string; date: string; amount: number; currency: string }
 
+/** A direct camera photo (as opposed to a screenshot) can be several MB — on a slow mobile
+ * connection, uploading it can take long enough that Vercel's edge gives up on the request
+ * before our function ever starts (a 504 with no server-side trace at all, since the request
+ * body never finished arriving). OCR only needs the text to be legible, not full camera
+ * resolution, so downscale client-side before upload — best-effort: any decode failure (e.g. an
+ * exotic format a browser can't draw to canvas) just falls back to uploading the original file. */
+async function resizeImageForUpload(file: File, maxDimension = 1600, quality = 0.85): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob: Blob | null = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (!blob) return file;
+    return new File([blob], file.name, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 /** Lets you photograph a Wenia "Transacción exitosa" receipt instead of typing the purchase/sale
  * in by hand — OCR (free, local, via tesseract.js) reads the amounts, then you just confirm
  * before it's saved. Accepts several images at once since receipts come one-per-transaction. */
@@ -1700,8 +1729,9 @@ function ImportReceiptButton({ onSave, onUpdateMatch, findManualMatch, existingR
       const rowId = newRows[i].id;
       (async () => {
         try {
+          const upload = await resizeImageForUpload(file);
           const formData = new FormData();
-          formData.append("file", file);
+          formData.append("file", upload);
           const res = await fetch("/api/crypto/parse-receipt", { method: "POST", body: formData });
           const data = await res.json();
           if (!res.ok) {
