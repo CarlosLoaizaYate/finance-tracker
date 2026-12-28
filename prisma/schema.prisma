@@ -45,6 +45,8 @@ model User {
   mortgagePayments       MortgagePayment[]
   cardInstallments       CardInstallment[]
   goals                  Goal[]
+  cashAccounts           CashAccount[]
+  cashBalances           CashBalance[]
 }
 
 model Category {
@@ -460,4 +462,28 @@ model Goal {
   createdAt    DateTime  @default(now())
   userId       String
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Cash: bank accounts and cash on hand ─────────────────────────────
+
+model CashAccount {
+  id        String        @id @default(uuid())
+  name      String
+  createdAt DateTime      @default(now())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balances  CashBalance[]
+}
+
+model CashBalance {
+  id        String      @id @default(uuid())
+  accountId String
+  date      DateTime                // the day this was the account's balance
+  balance   Int                     // COP
+  createdAt DateTime    @default(now())
+  userId    String
+  account   CashAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, date])
 }

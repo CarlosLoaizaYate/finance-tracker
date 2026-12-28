@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[stock-sales] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
 
 // DELETE /api/stock-sales/:id
 export async function DELETE(
@@ -30,10 +27,6 @@ export async function DELETE(
     await prisma.stockSale.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logError("DELETE", error);
-    return NextResponse.json(
-      { error: "Failed to delete sale" },
-      { status: 500 }
-    );
+    return apiError("stock-sales", "DELETE", error);
   }
 }

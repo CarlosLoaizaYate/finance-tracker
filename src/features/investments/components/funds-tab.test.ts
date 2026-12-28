@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFundAccounting } from "./funds-tab";
+import { buildFundAccounting, latestFundSnapshot } from "./funds-tab";
 import type { FundSnapshot } from "@/hooks/use-finance-data";
 
 function snap(id: string, y: number, m: number, d: number, currentValue: number, contribution = 0, withdrawal = 0): FundSnapshot {
@@ -34,5 +34,21 @@ describe("buildFundAccounting", () => {
     ]);
     expect(r.investedMap.get("s1")).toBe(1_200_000);
     expect(r.investedMap.get("s2")).toBe(1_000_000);
+  });
+});
+
+describe("latestFundSnapshot", () => {
+  it("picks the latest day when a month has several entries, whatever order they come in", () => {
+    const early = snap("a", 2026, 4, 1, 655_000);
+    const late = snap("b", 2026, 4, 24, 710_000);
+    expect(latestFundSnapshot([early, late])?.currentValue).toBe(710_000);
+    expect(latestFundSnapshot([late, early])?.currentValue).toBe(710_000);
+    expect(latestFundSnapshot([])).toBeUndefined();
+  });
+
+  it("picks the last one entered when they share the same day", () => {
+    const first = { ...snap("z", 2026, 1, 30, 500_000), createdAt: "2026-06-04T05:10:11Z" };
+    const second = { ...snap("a", 2026, 1, 30, 600_000), createdAt: "2026-06-04T05:34:13Z" };
+    expect(latestFundSnapshot([second, first])?.currentValue).toBe(600_000);
   });
 });

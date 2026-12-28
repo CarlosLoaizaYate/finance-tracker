@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
+import { apiError } from "@/lib/api-error";
+import { fundSchema } from "@/lib/trade-schemas";
 
 export async function GET() {
   try {
@@ -18,8 +20,7 @@ export async function GET() {
 
     return NextResponse.json(funds);
   } catch (err) {
-    console.error("[funds] GET:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("funds", "GET", err);
   }
 }
 
@@ -28,16 +29,13 @@ export async function POST(request: NextRequest) {
     const user = await getAuthUser();
     if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { name, color, baseCapital, typeId, startDate } = await request.json();
-    if (!name || !color || baseCapital == null) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
+    const { name, color, baseCapital, typeId, startDate } = fundSchema.parse(await request.json());
 
     const fund = await prisma.fund.create({
       data: {
-        name, color, baseCapital: Math.round(baseCapital), userId: user.id,
+        name, color, baseCapital, userId: user.id,
         ...(typeId ? { typeId } : {}),
-        ...(startDate ? { startDate: new Date(startDate) } : {}),
+        ...(startDate ? { startDate } : {}),
       },
       include: {
         snapshots: true,
@@ -47,8 +45,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(fund, { status: 201 });
   } catch (err) {
-    console.error("[funds] POST:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("funds", "POST", err);
   }
 }
 
@@ -69,7 +66,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.fund.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("[funds] DELETE:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("funds", "DELETE", err);
   }
 }

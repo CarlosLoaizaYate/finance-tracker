@@ -967,7 +967,7 @@ function GroupDetail({ group, onBack }: GroupDetailProps) {
                 cycle={cycle}
                 index={i}
                 onSaveInterest={handleSaveInterest}
-                onDelete={id => deleteCycleMut.mutate(id)}
+                onDelete={id => { if (confirm(t("fixedDeposits.confirmDeleteCycle", { n: i + 1 }))) deleteCycleMut.mutate(id); }}
               />
             ))}
           </tbody>
@@ -1075,7 +1075,10 @@ export default function FixedDepositsTab() {
                 {active ? (isExpired ? t("fixedDeposits.expired") : t("fixedDeposits.active")) : group.cycles.length === 0 ? t("fixedDeposits.noCycles") : t("fixedDeposits.closed")}
               </span>
               <button
-                onClick={e => { e.stopPropagation(); deleteGroupMut.mutate(group.id); }}
+                onClick={e => {
+                  e.stopPropagation();
+                  if (confirm(t("fixedDeposits.confirmDeleteCdt", { name: group.name }))) deleteGroupMut.mutate(group.id);
+                }}
                 style={{ ...ghost, color: "#ef4444", borderColor: "#fca5a5" }}
               >✕</button>
             </div>

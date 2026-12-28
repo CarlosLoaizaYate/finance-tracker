@@ -8,6 +8,7 @@ import {
   useExpenseItems,
   useSeedData,
 } from "@/hooks/use-finance-data";
+import RestoreBackupButton from "@/components/ui/restore-backup-button";
 import TabButton from "@/components/ui/tab-button";
 import SummaryTab from "@/features/summary/components/summary-tab";
 import ExpensesTab from "@/features/expenses/components/expenses-tab";
@@ -72,10 +73,28 @@ function LanguageToggle() {
 function DashboardContent() {
   const { t } = useTranslation();
   const { tab, setTab, year } = useDashboardStore();
-  const { data: items = [], isLoading: itemsLoading } = useExpenseItems();
+  const { data: items, isError: itemsFailed, isFetching: itemsFetching, refetch: refetchItems } = useExpenseItems();
   const seedMut = useSeedData();
 
-  if (itemsLoading) {
+  // No answer yet, or a failed one, must never be mistaken for an empty account below.
+  if (!items && itemsFailed) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center",
+        justifyContent: "center", background: "#f3f4f6", flexDirection: "column", gap: 16 }}>
+        <h2 style={{ color: "#111827", fontWeight: 700 }}>{t("common.loadFailedTitle")}</h2>
+        <p style={{ color: "#6b7280", maxWidth: 400, textAlign: "center" }}>
+          {t("common.loadFailedBody")}
+        </p>
+        <button onClick={() => refetchItems()} disabled={itemsFetching}
+          style={{ padding: "12px 28px", borderRadius: 10, border: "none", cursor: "pointer",
+            background: "#6366f1", color: "#fff", fontWeight: 700, fontSize: 15 }}>
+          {itemsFetching ? t("common.loadingEllipsis") : t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (!items) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center",
         justifyContent: "center", background: "#f3f4f6" }}>
@@ -98,6 +117,7 @@ function DashboardContent() {
             background: "#6366f1", color: "#fff", fontWeight: 700, fontSize: 15 }}>
           {seedMut.isPending ? t("common.loadingEllipsis") : t("common.loadInitialData")}
         </button>
+        <RestoreBackupButton />
       </div>
     );
   }

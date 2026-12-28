@@ -28,6 +28,7 @@ import {
   useCardInstallments,
   useMortgages,
   useGoals,
+  useCashAccounts,
   useAddGoal,
   useUpdateGoal,
   useDeleteGoal,
@@ -45,7 +46,10 @@ import Badge from "@/components/ui/badge";
 import Money from "@/components/ui/money";
 import { computeSummary as computeCryptoSummary, computeCryptoValueAtMonth, effectiveSellCommission } from "@/features/investments/components/crypto-tab";
 import { computeStockPosition } from "@/features/investments/components/stock-transactions-tab";
-import { buildFundAccounting } from "@/features/investments/components/funds-tab";
+import { buildFundAccounting, latestFundSnapshot } from "@/features/investments/components/funds-tab";
+import { absMonthOf, cashAt, currentAbsMonth, pendingInstallmentsAt } from "../net-worth";
+import CashSection from "./cash-section";
+import OutlookSection from "./outlook-section";
 import { useTranslation } from "@/hooks/use-translation";
 
 export default function SummaryTab() {
@@ -150,6 +154,8 @@ export default function SummaryTab() {
 
   return (
     <>
+      <OutlookSection />
+
       {/* Filters */}
       <div style={{ background: "#fff", borderRadius: 12, padding: "12px 18px", marginBottom: 16, boxShadow: "0 1px 4px #0001",
         display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
@@ -250,6 +256,7 @@ export default function SummaryTab() {
       <SavingsRateChart rangeData={rangeData} />
 
       <NetWorthSection />
+      <CashSection />
       <GoalsSection />
       <InvestmentsSummarySection />
       <InvestmentChartsSection />
@@ -260,18 +267,15 @@ export default function SummaryTab() {
 
 const CDT_COLORS = ["#0891b2", "#059669", "#7c3aed", "#d97706", "#dc2626", "#2563eb", "#db2777"];
 
-function absMonthOf(iso: string): number {
-  const d = new Date(iso);
-  return d.getUTCFullYear() * 12 + d.getUTCMonth();
-}
-
-/** Net worth = total current investment value (stocks + funds + CDTs + crypto) minus total
- * outstanding mortgage balance — the one number that crosses Expenses' sibling tabs (Debts +
+/** Net worth = investments (stocks + funds + CDTs + crypto) plus cash, minus the outstanding
+ * mortgage balance and pending card installments — the one number that crosses Expenses' sibling tabs (Debts +
  * Investments) instead of living inside either. The historical line reuses the same per-month
  * valuation approach as investments-tab.tsx's own "Portfolio Evolution" chart, applied here to
  * assets and liabilities together. Exposed as a hook (not just a component) so GoalsSection can
- * track a goal against totalAssets/netWorth without recomputing this from scratch. */
+ * track a goal against investmentsValue/netWorth without recomputing this from scratch. */
 function useNetWorthData() {
+  const { data: cashAccounts = [] } = useCashAccounts();
+  const { data: cardInstallments = [] } = useCardInstallments();
   const { data: mortgages = [] } = useMortgages();
   const { data: dbStocks = [] } = useStocks();
   const { data: allTxs = [] } = useStockTransactions();
@@ -308,7 +312,7 @@ function useNetWorthData() {
     [usdwPurchases, btcPurchases, cryptoSnapshots, solPurchases, btcSales, solSales, usdwSales]
   );
 
-  const totalAssets = useMemo(() => {
+  const investmentsValue = useMemo(() => {
     let total = 0;
     dbStocks.forEach(inv => {
       const txs = txByInv[inv.id] ?? [];
@@ -320,8 +324,7 @@ function useNetWorthData() {
     });
     funds.forEach(f => {
       const { totalInvested } = buildFundAccounting(f.baseCapital, f.snapshots);
-      const sorted = [...f.snapshots].sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-      total += sorted[0]?.currentValue ?? totalInvested;
+      total += latestFundSnapshot(f.snapshots)?.currentValue ?? totalInvested;
     });
     depositGroups.forEach(g => {
       const sorted = [...g.cycles].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
@@ -337,13 +340,17 @@ function useNetWorthData() {
     return total;
   }, [dbStocks, txByInv, stockSalesByInv, priceSnapByInv, funds, depositGroups, cryptoSummary]);
 
-  const totalLiabilities = useMemo(() =>
+  const mortgageDebt = useMemo(() =>
     mortgages.reduce((s, m) => {
       const principalPaid = m.payments.reduce((ss, p) => ss + p.principalPaid, 0);
       return s + Math.max(m.principal - principalPaid, 0);
     }, 0),
   [mortgages]);
 
+  const cash = cashAt(cashAccounts, currentAbsMonth());
+  const cardDebt = pendingInstallmentsAt(cardInstallments, currentAbsMonth());
+  const totalAssets = investmentsValue + cash;
+  const totalLiabilities = mortgageDebt + cardDebt;
   const netWorth = totalAssets - totalLiabilities;
 
   const chartData = useMemo(() => {
@@ -353,18 +360,18 @@ function useNetWorthData() {
     funds.forEach(f => starts.push(absMonthOf(f.startDate)));
     depositGroups.forEach(g => g.cycles.forEach(c => starts.push(absMonthOf(c.startDate))));
     usdwPurchases.forEach(p => starts.push(absMonthOf(p.date)));
+    cashAccounts.forEach(a => a.balances.forEach(b => starts.push(absMonthOf(b.date))));
     if (starts.length === 0) return [];
 
-    const now = new Date();
     const startAbs = Math.min(...starts);
-    const endAbs = now.getUTCFullYear() * 12 + now.getUTCMonth();
+    const endAbs = currentAbsMonth();
     const rows: { mes: string; assets: number; liabilities: number; netWorth: number }[] = [];
 
     for (let i = startAbs; i <= endAbs; i++) {
       let assets = 0;
       const relevantCryptoSnaps = cryptoSnapshots
         .filter(s => s.year * 12 + (s.month - 1) <= i)
-        .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+        .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month) || b.day - a.day);
       const usdCopRateAtI = relevantCryptoSnaps[0]?.usdCopRate
         ?? [...cryptoSnapshots].sort((a, b) => (a.year * 12 + a.month) - (b.year * 12 + b.month))[0]?.usdCopRate
         ?? 0;
@@ -382,10 +389,9 @@ function useNetWorthData() {
       funds.forEach(f => {
         if (i < absMonthOf(f.startDate)) return;
         const relevantSnaps = f.snapshots
-          .filter(s => s.year * 12 + (s.month - 1) <= i)
-          .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+          .filter(s => s.year * 12 + (s.month - 1) <= i);
         const fundInvested = buildFundAccounting(f.baseCapital, relevantSnaps).totalInvested;
-        assets += relevantSnaps[0]?.currentValue ?? fundInvested;
+        assets += latestFundSnapshot(relevantSnaps)?.currentValue ?? fundInvested;
       });
       depositGroups.forEach(g => {
         const sortedCycles = [...g.cycles].sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
@@ -395,7 +401,8 @@ function useNetWorthData() {
         let latestAbs = -1;
         sortedCycles.forEach(cycle => (cycle.snapshots ?? []).forEach(snap => {
           const snapAbs = snap.year * 12 + (snap.month - 1);
-          if (snapAbs <= i && snapAbs > latestAbs) { latestAbs = snapAbs; latestVal = snap.gain; }
+          // >=: they come sorted by day, so the last one of the month wins
+          if (snapAbs <= i && snapAbs >= latestAbs) { latestAbs = snapAbs; latestVal = snap.gain; }
         }));
         if (latestVal !== null) { assets += latestVal; return; }
         const baseCycle = sortedCycles.find(c => c.earnedInterest === null) ?? sortedCycles.at(-1);
@@ -403,8 +410,9 @@ function useNetWorthData() {
       });
       const { value: cryptoVal } = computeCryptoValueAtMonth(usdwPurchases, btcPurchases, cryptoSnapshots, i, solPurchases, btcSales, solSales, usdwSales);
       assets += cryptoVal;
+      assets += cashAt(cashAccounts, i);
 
-      let liabilities = 0;
+      let liabilities = pendingInstallmentsAt(cardInstallments, i);
       mortgages.forEach(m => {
         if (i < absMonthOf(m.startDate)) return;
         const paid = m.payments.filter(p => absMonthOf(p.date) <= i).reduce((s, p) => s + p.principalPaid, 0);
@@ -415,17 +423,17 @@ function useNetWorthData() {
       rows.push({ mes: `${MONTHS[m]} ${y}`, assets, liabilities, netWorth: assets - liabilities });
     }
     return rows;
-  }, [mortgages, dbStocks, txByInv, stockSalesByInv, priceSnapByInv, funds, depositGroups, usdwPurchases, btcPurchases, solPurchases, btcSales, solSales, usdwSales, cryptoSnapshots, allTxs]);
+  }, [mortgages, dbStocks, txByInv, stockSalesByInv, priceSnapByInv, funds, depositGroups, usdwPurchases, btcPurchases, solPurchases, btcSales, solSales, usdwSales, cryptoSnapshots, allTxs, cashAccounts, cardInstallments]);
 
   const hasData = mortgages.length > 0 || dbStocks.length > 0 || funds.length > 0 || depositGroups.length > 0
-    || usdwPurchases.length > 0;
+    || usdwPurchases.length > 0 || cashAccounts.length > 0 || cardDebt > 0;
 
-  return { totalAssets, totalLiabilities, netWorth, chartData, hasData };
+  return { investmentsValue, cash, mortgageDebt, cardDebt, totalAssets, totalLiabilities, netWorth, chartData, hasData };
 }
 
 function NetWorthSection() {
   const { t } = useTranslation();
-  const { totalAssets, totalLiabilities, netWorth, chartData, hasData } = useNetWorthData();
+  const { investmentsValue, cash, mortgageDebt, cardDebt, totalAssets, totalLiabilities, netWorth, chartData, hasData } = useNetWorthData();
 
   if (!hasData) return null;
 
@@ -433,8 +441,10 @@ function NetWorthSection() {
     <div style={{ background: "#fff", borderRadius: 12, padding: 16, boxShadow: "0 1px 4px #0001", marginBottom: 16 }}>
       <h3 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 700 }}>{t("summary.netWorthTitle")}</h3>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <Kpi title={t("summary.totalAssets")} value={<Money amount={totalAssets} />} color="#059669" />
-        <Kpi title={t("summary.totalLiabilities")} value={<Money amount={totalLiabilities} />} color="#dc2626" />
+        <Kpi title={t("summary.totalAssets")} value={<Money amount={totalAssets} />} color="#059669"
+          sub={cash > 0 ? t("summary.assetsBreakdown", { investments: fmt(investmentsValue), cash: fmt(cash) }) : undefined} />
+        <Kpi title={t("summary.totalLiabilities")} value={<Money amount={totalLiabilities} />} color="#dc2626"
+          sub={cardDebt > 0 ? t("summary.liabilitiesBreakdown", { mortgage: fmt(mortgageDebt), card: fmt(cardDebt) }) : undefined} />
         <Kpi title={t("summary.netWorth")} value={<Money amount={netWorth} />} color={netWorth >= 0 ? "#6366f1" : "#dc2626"} />
       </div>
       {chartData.length > 1 && (
@@ -465,12 +475,12 @@ function GoalsSection() {
   const addGoal = useAddGoal();
   const updateGoal = useUpdateGoal();
   const deleteGoal = useDeleteGoal();
-  const { totalAssets, netWorth } = useNetWorthData();
+  const { investmentsValue, netWorth } = useNetWorthData();
   const [showForm, setShowForm] = useState(false);
 
   const currentValueFor = (goal: Goal): number => {
     if (goal.metric === "NET_WORTH") return netWorth;
-    if (goal.metric === "INVESTMENTS_VALUE") return totalAssets;
+    if (goal.metric === "INVESTMENTS_VALUE") return investmentsValue;
     return goal.currentValue ?? 0;
   };
 
@@ -702,8 +712,8 @@ function InvestmentsSummarySection() {
     if (funds.length === 0) return null;
     let total = 0;
     for (const f of funds) {
-      const sorted = [...f.snapshots].sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-      total += sorted[0]?.currentValue ?? buildFundAccounting(f.baseCapital, f.snapshots).totalInvested;
+      const latest = latestFundSnapshot(f.snapshots);
+      total += latest?.currentValue ?? buildFundAccounting(f.baseCapital, f.snapshots).totalInvested;
     }
     return total;
   }, [funds]);
@@ -957,8 +967,8 @@ function InvestmentChartsSection() {
     if (funds.length > 0) {
       const invested = funds.reduce((s, f) => s + buildFundAccounting(f.baseCapital, f.snapshots).totalInvested, 0);
       const current = funds.reduce((s, f) => {
-        const sorted = [...f.snapshots].sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-        return s + (sorted[0]?.currentValue ?? buildFundAccounting(f.baseCapital, f.snapshots).totalInvested);
+        const latest = latestFundSnapshot(f.snapshots);
+        return s + (latest?.currentValue ?? buildFundAccounting(f.baseCapital, f.snapshots).totalInvested);
       }, 0);
       result.push({ name: t("summary.funds"), color: "#0891b2", invested, current });
     }

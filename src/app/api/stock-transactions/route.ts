@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[stock-transactions] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { stockTransactionSchema } from "@/lib/trade-schemas";
 
 // GET /api/stock-transactions?investmentId=...
 export async function GET(request: NextRequest) {
@@ -17,7 +15,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const investmentId = searchParams.get("investmentId");
 
-    const where: any = { userId: user.id };
+    const where: { userId: string; investmentId?: string } = { userId: user.id };
     if (investmentId) {
       where.investmentId = investmentId;
     }
@@ -29,11 +27,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(transactions);
   } catch (error) {
-    logError("GET", error);
-    return NextResponse.json(
-      { error: "Failed to fetch transactions" },
-      { status: 500 }
-    );
+    return apiError("stock-transactions", "GET", error);
   }
 }
 
@@ -45,19 +39,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { investmentId, quantity, priceUnit, commission, transactionDate, notes } = body;
-
-    if (!investmentId || !quantity || !priceUnit || commission == null || !transactionDate) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
-      );
-    }
+    const data = stockTransactionSchema.parse(await request.json());
 
     // Verify investment belongs to user
     const investment = await prisma.stock.findUnique({
-      where: { id: investmentId },
+      where: { id: data.investmentId },
     });
 
     if (!investment || investment.userId !== user.id) {
@@ -69,24 +55,12 @@ export async function POST(request: NextRequest) {
 
     // Create transaction
     const transaction = await prisma.stockTransaction.create({
-      data: {
-        investmentId,
-        quantity,
-        priceUnit,
-        commission,
-        transactionDate: new Date(transactionDate),
-        notes: notes || "",
-        userId: user.id,
-      },
+      data: { ...data, userId: user.id },
     });
 
     return NextResponse.json(transaction, { status: 201 });
   } catch (error) {
-    logError("POST", error);
-    return NextResponse.json(
-      { error: "Failed to create transaction" },
-      { status: 500 }
-    );
+    return apiError("stock-transactions", "POST", error);
   }
 }
 

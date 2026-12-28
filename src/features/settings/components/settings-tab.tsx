@@ -27,6 +27,7 @@ import {
   type Category,
 } from "@/hooks/use-finance-data";
 import { fmt } from "@/lib/formatters";
+import RestoreBackupButton from "@/components/ui/restore-backup-button";
 import Money from "@/components/ui/money";
 import { useTranslation } from "@/hooks/use-translation";
 
@@ -959,6 +960,8 @@ function BackupSection() {
       >
         {t("settings.downloadBackup")}
       </a>
+      <p style={{ fontSize: 13, color: "#6b7280", margin: "16px 0 12px" }}>{t("settings.restoreDescription")}</p>
+      <RestoreBackupButton />
     </SectionCard>
   );
 }

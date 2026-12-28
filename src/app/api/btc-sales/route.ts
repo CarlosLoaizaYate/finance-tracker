@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[btc-sales] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { btcSaleSchema } from "@/lib/trade-schemas";
 
 // GET /api/btc-sales
 export async function GET() {
@@ -21,8 +19,7 @@ export async function GET() {
 
     return NextResponse.json(sales);
   } catch (error) {
-    logError("GET", error);
-    return NextResponse.json({ error: "Failed to fetch sales" }, { status: 500 });
+    return apiError("btc-sales", "GET", error);
   }
 }
 
@@ -34,28 +31,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { date, btcAmount, commissionUsdw, btcPriceUsdw, usdwReceived, notes } = body;
-
-    if (!date || !btcAmount || !btcPriceUsdw || !usdwReceived) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
+    const data = btcSaleSchema.parse(await request.json());
     const sale = await prisma.btcSale.create({
-      data: {
-        date: new Date(date),
-        btcAmount,
-        commissionUsdw: commissionUsdw ?? 0,
-        btcPriceUsdw,
-        usdwReceived,
-        notes: notes || "",
-        userId: user.id,
-      },
+      data: { ...data, userId: user.id },
     });
 
     return NextResponse.json(sale, { status: 201 });
   } catch (error) {
-    logError("POST", error);
-    return NextResponse.json({ error: "Failed to create sale" }, { status: 500 });
+    return apiError("btc-sales", "POST", error);
   }
 }

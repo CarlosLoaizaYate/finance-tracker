@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[stock-sales] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { stockSaleSchema } from "@/lib/trade-schemas";
 
 // GET /api/stock-sales?investmentId=...
 export async function GET(request: NextRequest) {
@@ -29,11 +27,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(sales);
   } catch (error) {
-    logError("GET", error);
-    return NextResponse.json(
-      { error: "Failed to fetch sales" },
-      { status: 500 }
-    );
+    return apiError("stock-sales", "GET", error);
   }
 }
 
@@ -45,19 +39,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { investmentId, quantity, priceUnit, commission, saleDate, notes } = body;
-
-    if (!investmentId || !quantity || !priceUnit || commission == null || !saleDate) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
-      );
-    }
+    const data = stockSaleSchema.parse(await request.json());
 
     // Verify investment belongs to user
     const investment = await prisma.stock.findUnique({
-      where: { id: investmentId },
+      where: { id: data.investmentId },
     });
 
     if (!investment || investment.userId !== user.id) {
@@ -68,23 +54,11 @@ export async function POST(request: NextRequest) {
     }
 
     const sale = await prisma.stockSale.create({
-      data: {
-        investmentId,
-        quantity,
-        priceUnit,
-        commission,
-        saleDate: new Date(saleDate),
-        notes: notes || "",
-        userId: user.id,
-      },
+      data: { ...data, userId: user.id },
     });
 
     return NextResponse.json(sale, { status: 201 });
   } catch (error) {
-    logError("POST", error);
-    return NextResponse.json(
-      { error: "Failed to create sale" },
-      { status: 500 }
-    );
+    return apiError("stock-sales", "POST", error);
   }
 }

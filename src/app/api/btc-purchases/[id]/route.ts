@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[btc-purchases] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { btcPurchaseSchema } from "@/lib/trade-schemas";
 
 // PUT /api/btc-purchases/:id
 export async function PUT(
@@ -23,21 +21,12 @@ export async function PUT(
       return NextResponse.json({ error: "Purchase not found or unauthorized" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { date, usdwAmount, commissionUsdw, btcPriceUsdw, btcAmount, notes } = body;
-    const data: Record<string, unknown> = {};
-    if (date !== undefined) data.date = new Date(date);
-    if (usdwAmount !== undefined) data.usdwAmount = usdwAmount;
-    if (commissionUsdw !== undefined) data.commissionUsdw = commissionUsdw;
-    if (btcPriceUsdw !== undefined) data.btcPriceUsdw = btcPriceUsdw;
-    if (btcAmount !== undefined) data.btcAmount = btcAmount;
-    if (notes !== undefined) data.notes = notes;
+    const data = btcPurchaseSchema.partial().parse(await request.json());
 
     const purchase = await prisma.btcPurchase.update({ where: { id }, data });
     return NextResponse.json(purchase);
   } catch (error) {
-    logError("PUT", error);
-    return NextResponse.json({ error: "Failed to update purchase" }, { status: 500 });
+    return apiError("btc-purchases", "PUT", error);
   }
 }
 
@@ -62,7 +51,6 @@ export async function DELETE(
     await prisma.btcPurchase.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logError("DELETE", error);
-    return NextResponse.json({ error: "Failed to delete purchase" }, { status: 500 });
+    return apiError("btc-purchases", "DELETE", error);
   }
 }

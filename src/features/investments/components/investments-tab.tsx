@@ -31,7 +31,7 @@ import {
 } from "@/hooks/use-finance-data";
 import { computeSummary as computeCryptoSummary, computeCryptoValueAtMonth, effectiveSellCommission } from "./crypto-tab";
 import { computeStockPosition } from "./stock-transactions-tab";
-import { buildFundAccounting } from "./funds-tab";
+import { buildFundAccounting, latestFundSnapshot } from "./funds-tab";
 import { useDashboardStore } from "@/stores/dashboard-store";
 import { MONTHS } from "@/lib/constants";
 import { fmt, gainPc } from "@/lib/formatters";
@@ -377,8 +377,7 @@ function SummaryContent({
   const fundItems = useMemo((): CategoryItem[] =>
     funds.map(f => {
       const invested = buildFundAccounting(f.baseCapital, f.snapshots).totalInvested;
-      const sorted = [...f.snapshots].sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
-      const currentValue = sorted[0]?.currentValue ?? null;
+      const currentValue = latestFundSnapshot(f.snapshots)?.currentValue ?? null;
       return { id: f.id, name: f.name, color: f.color, label: f.type?.name, invested, currentValue };
     }), [funds]);
 
@@ -515,7 +514,7 @@ function SummaryContent({
       // converted to COP at the USD/COP rate in effect that month (from crypto snapshots).
       const relevantCryptoSnaps = cryptoSnapshots
         .filter(s => s.year * 12 + (s.month - 1) <= i)
-        .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+        .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month) || b.day - a.day);
       const usdCopRateAtI = relevantCryptoSnaps[0]?.usdCopRate
         ?? [...cryptoSnapshots].sort((a, b) => (a.year * 12 + a.month) - (b.year * 12 + b.month))[0]?.usdCopRate
         ?? 0;
@@ -551,11 +550,10 @@ function SummaryContent({
         const fundStartAbs = sd.getUTCFullYear() * 12 + sd.getUTCMonth();
         if (i < fundStartAbs) return;
         const relevantSnaps = fund.snapshots
-          .filter(s => s.year * 12 + (s.month - 1) <= i)
-          .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+          .filter(s => s.year * 12 + (s.month - 1) <= i);
         const fundInvested = buildFundAccounting(fund.baseCapital, relevantSnaps).totalInvested;
         ti += fundInvested;
-        const val = relevantSnaps[0]?.currentValue ?? fundInvested;
+        const val = latestFundSnapshot(relevantSnaps)?.currentValue ?? fundInvested;
         tv += val;
         fundsTotal += val;
         row[`fund_${fund.id}`] = val;
@@ -583,7 +581,7 @@ function SummaryContent({
         group.cycles.forEach(cycle => {
           (cycle.snapshots ?? []).forEach(snap => {
             const snapAbs = snap.year * 12 + (snap.month - 1);
-            if (snapAbs <= i && snapAbs > latestAbs) {
+            if (snapAbs <= i && snapAbs >= latestAbs) { // >=: they come sorted by day, the last one wins
               latestAbs = snapAbs;
               latestVal = snap.gain;
             }

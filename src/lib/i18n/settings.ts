@@ -3,6 +3,12 @@ export const settingsEn = {
   backupTitle: "Backup your data",
   backupDescription: "Download a complete copy of everything you've entered — expenses, debts, investments, crypto — as a single JSON file. Keep it somewhere safe.",
   downloadBackup: "⬇ Download full backup",
+  restoreDescription: "Restoring a backup only adds what's missing. It doesn't change or delete anything you already have.",
+  restoreBackup: "⬆ Restore a backup",
+  restoring: "Restoring…",
+  confirmRestore: "Add the missing records from \"{{file}}\"? Records you deleted after making this backup will come back.",
+  restoreDone: "Done: {{restored}} records added, {{skipped}} skipped.",
+  restoreFailed: "The backup couldn't be restored. Check that it's a file downloaded from here.",
 
   // Generic / shared across sections
   loading: "Loading...",
@@ -80,6 +86,12 @@ export const settingsEs: typeof settingsEn = {
   backupTitle: "Respalda tus datos",
   backupDescription: "Descarga una copia completa de todo lo que has registrado — gastos, deudas, inversiones, cripto — en un solo archivo JSON. Guárdalo en un lugar seguro.",
   downloadBackup: "⬇ Descargar respaldo completo",
+  restoreDescription: "Restaurar un respaldo solo agrega lo que falte. No cambia ni borra nada de lo que ya tienes.",
+  restoreBackup: "⬆ Restaurar un respaldo",
+  restoring: "Restaurando…",
+  confirmRestore: "¿Agregar los registros que falten desde \"{{file}}\"? Los que hayas borrado después de hacer este respaldo volverán a aparecer.",
+  restoreDone: "Listo: {{restored}} registros agregados, {{skipped}} omitidos.",
+  restoreFailed: "No se pudo restaurar el respaldo. Verifica que sea un archivo descargado desde aquí.",
 
   // Generic / shared across sections
   loading: "Cargando...",

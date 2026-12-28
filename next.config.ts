@@ -1,12 +1,4 @@
 import type { NextConfig } from "next";
-import withPWAInit from "next-pwa";
-
-const withPWA = withPWAInit({
-  dest: "public",
-  register: true,
-  skipWaiting: true,
-  disable: process.env.NODE_ENV === "development",
-});
 
 // tesseract.js runs in a worker_threads.Worker started from a file path, so build-time tracing never
 // follows what the worker requires. Included globs aren't traced either, so its deps are listed too.
@@ -45,5 +37,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export default withPWA(nextConfig as any);
+export default nextConfig;

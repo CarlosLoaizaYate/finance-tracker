@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[sol-sales] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { solSaleSchema } from "@/lib/trade-schemas";
 
 // PUT /api/sol-sales/:id
 export async function PUT(
@@ -23,21 +21,12 @@ export async function PUT(
       return NextResponse.json({ error: "Sale not found or unauthorized" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { date, solAmount, commissionUsdw, solPriceUsdw, usdwReceived, notes } = body;
-    const data: Record<string, unknown> = {};
-    if (date !== undefined) data.date = new Date(date);
-    if (solAmount !== undefined) data.solAmount = solAmount;
-    if (commissionUsdw !== undefined) data.commissionUsdw = commissionUsdw;
-    if (solPriceUsdw !== undefined) data.solPriceUsdw = solPriceUsdw;
-    if (usdwReceived !== undefined) data.usdwReceived = usdwReceived;
-    if (notes !== undefined) data.notes = notes;
+    const data = solSaleSchema.partial().parse(await request.json());
 
     const sale = await prisma.solSale.update({ where: { id }, data });
     return NextResponse.json(sale);
   } catch (error) {
-    logError("PUT", error);
-    return NextResponse.json({ error: "Failed to update sale" }, { status: 500 });
+    return apiError("sol-sales", "PUT", error);
   }
 }
 
@@ -62,7 +51,6 @@ export async function DELETE(
     await prisma.solSale.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logError("DELETE", error);
-    return NextResponse.json({ error: "Failed to delete sale" }, { status: 500 });
+    return apiError("sol-sales", "DELETE", error);
   }
 }

@@ -20,6 +20,7 @@ import {
 } from "@/hooks/use-finance-data";
 import { useDashboardStore } from "@/stores/dashboard-store";
 import { MONTHS } from "@/lib/constants";
+import ImportMovements from "./import-movements";
 import EditableCell from "@/components/ui/editable-cell";
 import Money from "@/components/ui/money";
 import { fmtMoney } from "@/lib/formatters";
@@ -1037,6 +1038,8 @@ export default function ExpensesTab() {
 
       {/* ── Recordatorios ── */}
       <RemindersSection month={expenseMonth} year={expenseYear} items={dbItems} catById={catById} records={monthRecords} />
+
+      <ImportMovements items={dbItems} catById={catById} />
 
       {/* ── Active month table ── */}
       <ActiveMonthTable

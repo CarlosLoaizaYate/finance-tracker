@@ -52,20 +52,25 @@ interface FundAccounting {
     totalRealizedGain: number;
 }
 
+/** Chronological order. A fund can have several entries in a month, even on the same day. */
+export function compareFundSnapshots(a: FundSnapshot, b: FundSnapshot): number {
+    return absMonth(a.year, a.month) - absMonth(b.year, b.month)
+        || a.day - b.day
+        || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        || a.id.localeCompare(b.id);
+}
+
+export function latestFundSnapshot(snapshots: FundSnapshot[]): FundSnapshot | undefined {
+    return [...snapshots].sort(compareFundSnapshots).at(-1);
+}
+
 // Walks snapshots chronologically, netting contributions/withdrawals into cumulative invested,
 // and — for every withdrawal — pro-rates how much of it was gain vs. principal using the fund's
 // value/invested ratio as of the *previous* entry (the state right before this one happened).
 // This mirrors how a fund redemption realizes gain proportionally, not FIFO like a stock/crypto
 // lot, since a fund position isn't bought in discrete units.
 export function buildFundAccounting(baseCapital: number, snapshots: FundSnapshot[]): FundAccounting {
-    const sorted = [...snapshots].sort((a, b) => {
-        const mDiff = absMonth(a.year, a.month) - absMonth(b.year, b.month);
-        if (mDiff !== 0) return mDiff;
-        const dDiff = a.day - b.day;
-        if (dDiff !== 0) return dDiff;
-        const tDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        return tDiff !== 0 ? tDiff : a.id.localeCompare(b.id);
-    });
+    const sorted = [...snapshots].sort(compareFundSnapshots);
     const investedMap = new Map<string, number>();
     const withdrawalGainMap = new Map<string, number>();
     let running = baseCapital;
@@ -321,14 +326,7 @@ function FundDetail({ fund, onBack, onDelete }: { fund: Fund; onBack: () => void
     const deleteSnapshot = useDeleteFundSnapshot();
 
     const snapshots = useMemo(
-        () => [...fund.snapshots].sort((a, b) => {
-            const mDiff = absMonth(b.year, b.month) - absMonth(a.year, a.month);
-            if (mDiff !== 0) return mDiff;
-            const dDiff = b.day - a.day;
-            if (dDiff !== 0) return dDiff;
-            const tDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-            return tDiff !== 0 ? tDiff : b.id.localeCompare(a.id);
-        }),
+        () => [...fund.snapshots].sort((a, b) => compareFundSnapshots(b, a)),
         [fund.snapshots]
     );
 
@@ -486,8 +484,7 @@ function FundList({ funds, onSelect, onDelete }: { funds: Fund[]; onSelect: (id:
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
                     {funds.map((fund) => {
                         const totalInvested = buildFundAccounting(fund.baseCapital, fund.snapshots).totalInvested;
-                        const sorted = [...fund.snapshots].sort((a, b) => absMonth(b.year, b.month) - absMonth(a.year, a.month));
-                        const currentValue = sorted[0]?.currentValue ?? 0;
+                        const currentValue = latestFundSnapshot(fund.snapshots)?.currentValue ?? 0;
                         const gain = currentValue > 0 ? currentValue - totalInvested : null;
                         const gainPct = gain != null && totalInvested > 0 ? (gain / totalInvested) * 100 : 0;
 

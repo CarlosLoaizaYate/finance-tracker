@@ -163,33 +163,25 @@ export async function POST() {
     const user = await getAuthUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Wrapped in a transaction: this both deletes and recreates all categories, so a failure
-    // partway through must roll back everything rather than leaving the user with none.
-    await prisma.$transaction(async (tx) => {
-      // Delete in dependency order: records → budgetHistory → items → categories
-      await tx.expenseRecord.deleteMany({ where: { userId: user.id } });
-      await tx.budgetHistory.deleteMany({ where: { userId: user.id } });
-      await tx.expenseItem.deleteMany({ where: { userId: user.id } });
-      await tx.category.deleteMany({ where: { userId: user.id } });
+    // Only for accounts with nothing to show yet. This never deletes: the client can end up here
+    // by mistake, so existing categories, old items and their records must all survive.
+    const activeItems = await prisma.expenseItem.count({ where: { userId: user.id, active: true } });
+    if (activeItems > 0) {
+      return NextResponse.json({ error: "Account already has data" }, { status: 409 });
+    }
 
-      // Create new categories and their items
+    await prisma.$transaction(async (tx) => {
       for (const cat of CATS_SEED) {
-        await tx.category.create({
-          data: {
-            name: cat.name,
-            color: cat.color,
-            userId: user.id,
-            items: {
-              create: cat.items.map((itemName) => ({
-                name: itemName,
-                monthlyBudget: 0,
-                userId: user.id,
-              })),
-            },
-          },
+        const category = await tx.category.upsert({
+          where: { name_userId: { name: cat.name, userId: user.id } },
+          update: {},
+          create: { name: cat.name, color: cat.color, userId: user.id },
+        });
+        await tx.expenseItem.createMany({
+          data: cat.items.map((name) => ({ name, monthlyBudget: 0, categoryId: category.id, userId: user.id })),
         });
       }
-    });
+    }, { timeout: 30_000 });
 
     return NextResponse.json({ ok: true, message: "Categorías cargadas correctamente" });
   } catch (error) {

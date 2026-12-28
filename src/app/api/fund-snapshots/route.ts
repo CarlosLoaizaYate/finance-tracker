@@ -1,35 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
+import { apiError } from "@/lib/api-error";
+import { fundSnapshotSchema } from "@/lib/trade-schemas";
 
 export async function POST(request: NextRequest) {
   try {
     const user = await getAuthUser();
     if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json();
-    const { fundId, day, month, year } = body;
-    const currentValue = Number(body.currentValue);
-    const contribution = Number(body.contribution ?? 0);
-    const withdrawal = Number(body.withdrawal ?? 0);
-    if (!fundId || !day || !month || !year || isNaN(currentValue)) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-    console.log("[fund-snapshots] POST received:", { currentValue: body.currentValue, parsed: currentValue, contribution: body.contribution, parsedContrib: contribution, withdrawal: body.withdrawal });
+    const data = fundSnapshotSchema.parse(await request.json());
 
-    const fund = await prisma.fund.findUnique({ where: { id: fundId } });
+    const fund = await prisma.fund.findUnique({ where: { id: data.fundId } });
     if (!fund || fund.userId !== user.id) {
       return NextResponse.json({ error: "Fund not found" }, { status: 404 });
     }
 
     const snapshot = await prisma.fundSnapshot.create({
-      data: { fundId, day, month, year, currentValue: Math.round(currentValue), contribution: Math.round(contribution), withdrawal: Math.round(withdrawal), userId: user.id },
+      data: { ...data, userId: user.id },
     });
 
     return NextResponse.json(snapshot, { status: 201 });
   } catch (err) {
-    console.error("[fund-snapshots] POST:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("fund-snapshots", "POST", err);
   }
 }
 
@@ -50,7 +43,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.fundSnapshot.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("[fund-snapshots] DELETE:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("fund-snapshots", "DELETE", err);
   }
 }

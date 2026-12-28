@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[usdw-purchases] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { usdwPurchaseSchema } from "@/lib/trade-schemas";
 
 // PUT /api/usdw-purchases/:id
 export async function PUT(
@@ -23,20 +21,12 @@ export async function PUT(
       return NextResponse.json({ error: "Purchase not found or unauthorized" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { date, copAmount, commissionCop, usdwAmount, notes } = body;
-    const data: Record<string, unknown> = {};
-    if (date !== undefined) data.date = new Date(date);
-    if (copAmount !== undefined) data.copAmount = copAmount;
-    if (commissionCop !== undefined) data.commissionCop = commissionCop;
-    if (usdwAmount !== undefined) data.usdwAmount = usdwAmount;
-    if (notes !== undefined) data.notes = notes;
+    const data = usdwPurchaseSchema.partial().parse(await request.json());
 
     const purchase = await prisma.usdwPurchase.update({ where: { id }, data });
     return NextResponse.json(purchase);
   } catch (error) {
-    logError("PUT", error);
-    return NextResponse.json({ error: "Failed to update purchase" }, { status: 500 });
+    return apiError("usdw-purchases", "PUT", error);
   }
 }
 
@@ -61,7 +51,6 @@ export async function DELETE(
     await prisma.usdwPurchase.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logError("DELETE", error);
-    return NextResponse.json({ error: "Failed to delete purchase" }, { status: 500 });
+    return apiError("usdw-purchases", "DELETE", error);
   }
 }

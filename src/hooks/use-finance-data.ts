@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { HttpError } from "@/lib/http-error";
 
 // ── Fetcher helpers ───────────────────────────────────────────────────
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`GET ${url} failed: ${res.status}`);
+  if (!res.ok) throw new HttpError(`GET ${url} failed: ${res.status}`, res.status);
   return res.json();
 }
 
@@ -15,7 +16,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`POST ${url} failed: ${res.status}`);
+  if (!res.ok) throw new HttpError(`POST ${url} failed: ${res.status}`, res.status);
   return res.json();
 }
 
@@ -25,7 +26,7 @@ async function put<T>(url: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`PUT ${url} failed: ${res.status}`);
+  if (!res.ok) throw new HttpError(`PUT ${url} failed: ${res.status}`, res.status);
   return res.json();
 }
 
@@ -35,13 +36,13 @@ async function patch<T>(url: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`PATCH ${url} failed: ${res.status}`);
+  if (!res.ok) throw new HttpError(`PATCH ${url} failed: ${res.status}`, res.status);
   return res.json();
 }
 
 async function del(url: string): Promise<void> {
   const res = await fetch(url, { method: "DELETE" });
-  if (!res.ok) throw new Error(`DELETE ${url} failed: ${res.status}`);
+  if (!res.ok) throw new HttpError(`DELETE ${url} failed: ${res.status}`, res.status);
 }
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -157,6 +158,20 @@ export interface Goal {
   createdAt: string;
 }
 
+export interface CashBalance {
+  id: string;
+  accountId: string;
+  date: string;
+  balance: number;
+}
+
+export interface CashAccount {
+  id: string;
+  name: string;
+  createdAt: string;
+  balances: CashBalance[];
+}
+
 /** Which installment number (1-based) applies at month/year, or null if outside the schedule */
 export function installmentNumberAt(ci: CardInstallment, month: number, year: number): number | null {
   const idx = (year - ci.startYear) * 12 + (month - ci.startMonth);
@@ -251,11 +266,13 @@ export function useExpenseRecords(year: number) {
 export function useExpenseRecordsRange(
   fromMonth: number, fromYear: number,
   toMonth: number, toYear: number,
+  options?: { refetchOnMount: "always" },
 ) {
   return useQuery<ExpenseRecord[]>({
     queryKey: ["expense-records-range", fromMonth, fromYear, toMonth, toYear],
     queryFn: () =>
       get(`/api/expense-records?fromYear=${fromYear}&fromMonth=${fromMonth}&toYear=${toYear}&toMonth=${toMonth}`),
+    ...options,
   });
 }
 
@@ -313,6 +330,33 @@ export function useDeleteGoal() {
   });
 }
 
+export function useCashAccounts() {
+  return useQuery<CashAccount[]>({
+    queryKey: ["cash-accounts"],
+    queryFn: () => get("/api/cash-accounts"),
+  });
+}
+
+function useCashMutation<T>(mutationFn: (variables: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn, onSuccess: () => qc.invalidateQueries({ queryKey: ["cash-accounts"] }) });
+}
+
+export function useAddCashAccount() {
+  return useCashMutation((data: { name: string; balance: number; date: string }) => post("/api/cash-accounts", data));
+}
+
+export function useSaveCashBalance() {
+  return useCashMutation((data: { accountId: string; balance: number; date: string }) => put("/api/cash-accounts", data));
+}
+
+export function useDeleteCashAccount() {
+  return useCashMutation((id: string) => del(`/api/cash-accounts?id=${id}`));
+}
+
+export function useDeleteCashBalance() {
+  return useCashMutation((id: string) => del(`/api/cash-accounts?balanceId=${id}`));
+}
 
 // ── Mutation Hooks ────────────────────────────────────────────────────
 
@@ -349,6 +393,18 @@ export function useUpsertExpenseRecord() {
       | { id: string; day?: number; realValue?: number; comment?: string; itemId?: string; paidWithCard?: boolean }
       | { itemId: string; day: number; month: number; year: number; realValue: number; comment?: string; paidWithCard?: boolean }
     ) => put("/api/expense-records", data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["expense-records"] });
+      qc.invalidateQueries({ queryKey: ["expense-records-range"] });
+    },
+  });
+}
+
+export function useImportExpenseRecords() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (records: Omit<ExpenseRecord, "id">[]) =>
+      post<{ created: number }>("/api/expense-records/import", { records }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["expense-records"] });
       qc.invalidateQueries({ queryKey: ["expense-records-range"] });
@@ -423,6 +479,15 @@ export function useSeedData() {
   return useMutation({
     mutationFn: () => post("/api/seed", {}),
     onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useRestoreBackup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (backup: unknown) => post<{ restored: number; skipped: number }>("/api/restore", backup),
+    onSuccess: () => qc.invalidateQueries(),
+    meta: { ownError: true },
   });
 }
 
@@ -1191,6 +1256,7 @@ export function useDeleteSolSale() {
 export function useFetchLiveCryptoRates() {
   return useMutation({
     mutationFn: () => get<{ btcPriceUsd: number; solPriceUsd: number; usdCopRate: number }>("/api/crypto/live-rates"),
+    meta: { ownError: true },
   });
 }
 

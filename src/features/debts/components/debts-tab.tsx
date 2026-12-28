@@ -177,7 +177,8 @@ export function calibratedDeltaPrincipal(mortgage: Mortgage, regular: MortgagePa
   return (2 * (noExtraBalance - n * a1)) / (n * (n + 1));
 }
 
-export function projectRemaining(mortgage: Mortgage, extraMonthly: number): ProjectedRow[] {
+/** `extraOnce` is a single extra payment, applied together with the next installment. */
+export function projectRemaining(mortgage: Mortgage, extraMonthly: number, extraOnce = 0): ProjectedRow[] {
   const sorted = [...mortgage.payments].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   // Trend/anchor must come from regular cuotas only — an extra principal
   // payment (large principal, zero interest) is a one-off event, not part
@@ -235,7 +236,7 @@ export function projectRemaining(mortgage: Mortgage, extraMonthly: number): Proj
     if (principal < 0) principal = 0;
     if (principal > balance) principal = balance;
 
-    const extra = Math.min(extraMonthly, Math.max(0, balance - principal));
+    const extra = Math.min(extraMonthly + (month === 0 ? extraOnce : 0), Math.max(0, balance - principal));
     balance = Math.max(0, balance - principal - extra);
 
     rows.push({
@@ -446,10 +447,12 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
   // an amount once is reflected everywhere.
   const [extraMonthlyInput, setExtraMonthlyInput] = useState("");
   const extraMonthly = parse(extraMonthlyInput) || 0;
+  const [extraOnceInput, setExtraOnceInput] = useState("");
+  const extraOnce = parse(extraOnceInput) || 0;
   const baselineProjection = useMemo(() => projectRemaining(mortgage, 0), [mortgage]);
   const withExtraProjection = useMemo(
-    () => extraMonthly > 0 ? projectRemaining(mortgage, extraMonthly) : baselineProjection,
-    [mortgage, extraMonthly, baselineProjection]
+    () => extraMonthly > 0 || extraOnce > 0 ? projectRemaining(mortgage, extraMonthly, extraOnce) : baselineProjection,
+    [mortgage, extraMonthly, extraOnce, baselineProjection]
   );
   const baseProjSummary = summarizeProjection(baselineProjection);
   const estimatedTotalMonths = summary.regularCuotasPaid + baseProjSummary.months;
@@ -797,7 +800,9 @@ function MortgageCard({ mortgage, onDelete }: { mortgage: Mortgage; onDelete: ()
       <ProjectionSection
         extraMonthlyInput={extraMonthlyInput}
         setExtraMonthlyInput={setExtraMonthlyInput}
-        extraMonthly={extraMonthly}
+        extraOnceInput={extraOnceInput}
+        setExtraOnceInput={setExtraOnceInput}
+        hasExtra={extraMonthly > 0 || extraOnce > 0}
         baseline={baselineProjection}
         withExtra={withExtraProjection}
         baseSummary={baseProjSummary}
@@ -952,12 +957,14 @@ function MortgageCharts({ mortgage, paymentsWithBalance, paymentYears, summary }
 // ── Projection section ───────────────────────────────────────────────
 
 function ProjectionSection({
-  extraMonthlyInput, setExtraMonthlyInput, extraMonthly,
+  extraMonthlyInput, setExtraMonthlyInput, extraOnceInput, setExtraOnceInput, hasExtra,
   baseline, withExtra, baseSummary, extraSummary, interestSaved, monthsSaved,
 }: {
   extraMonthlyInput: string;
   setExtraMonthlyInput: (v: string) => void;
-  extraMonthly: number;
+  extraOnceInput: string;
+  setExtraOnceInput: (v: string) => void;
+  hasExtra: boolean;
   baseline: ProjectedRow[];
   withExtra: ProjectedRow[];
   baseSummary: ReturnType<typeof summarizeProjection>;
@@ -971,7 +978,7 @@ function ProjectionSection({
 
   if (baseline.length === 0) return null;
 
-  const rowsToShow = extraMonthly > 0 ? withExtra : baseline;
+  const rowsToShow = hasExtra ? withExtra : baseline;
   const years = groupByYear(rowsToShow);
 
   function toggleYear(y: number) {
@@ -989,20 +996,27 @@ function ProjectionSection({
 
       {show && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ marginBottom: 12, maxWidth: 260 }}>
-            <span style={label}>{t("debts.extraMonthlyPayment")}</span>
-            <input style={input} placeholder="0" value={extraMonthlyInput}
-              onChange={e => setExtraMonthlyInput(formatCopInput(e.target.value))} />
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+            <label style={{ width: 260 }}>
+              <span style={label}>{t("debts.extraMonthlyPayment")}</span>
+              <input style={input} placeholder="0" value={extraMonthlyInput}
+                onChange={e => setExtraMonthlyInput(formatCopInput(e.target.value))} />
+            </label>
+            <label style={{ width: 260 }}>
+              <span style={label}>{t("debts.extraOncePayment")}</span>
+              <input style={input} placeholder="0" value={extraOnceInput}
+                onChange={e => setExtraOnceInput(formatCopInput(e.target.value))} />
+            </label>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: extraMonthly > 0 ? "1fr 1fr" : "1fr", gap: "0 24px", marginBottom: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: hasExtra ? "1fr 1fr" : "1fr", gap: "0 24px", marginBottom: 12 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#6b7280", marginBottom: 4 }}>{t("debts.withoutExtra")}</div>
               <StatRow label={t("debts.installmentsRemaining")} value={baseSummary.months} />
               <StatRow label={t("debts.interestRemaining")} value={<Money amount={baseSummary.totalInterest} />} valueColor="#dc2626" />
               <StatRow label={t("debts.estimatedPayoff")} value={baseSummary.payoffDate ? fmtDate(baseSummary.payoffDate) : "—"} />
             </div>
-            {extraMonthly > 0 && (
+            {hasExtra && (
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#059669", marginBottom: 4 }}>{t("debts.withExtra")}</div>
                 <StatRow label={t("debts.installmentsRemaining")} value={extraSummary.months} />
@@ -1012,7 +1026,7 @@ function ProjectionSection({
             )}
           </div>
 
-          {extraMonthly > 0 && (
+          {hasExtra && (
             <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", borderRadius: 8, padding: "10px 14px", marginBottom: 12 }}>
               <StatRow label={t("debts.interestSaved")} value={<Money amount={interestSaved} />} valueColor="#059669" />
               <StatRow label={t("debts.monthsSaved")} value={monthsSaved} valueColor="#059669" />
@@ -1023,7 +1037,7 @@ function ProjectionSection({
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
               <thead>
                 <tr>
-                  {[t("debts.colNo"), t("debts.colDate"), t("debts.colPrincipal"), t("debts.colInterest"), extraMonthly > 0 ? t("debts.colExtra") : null, t("debts.colBalanceAfter")].filter(Boolean).map((h, i) => (
+                  {[t("debts.colNo"), t("debts.colDate"), t("debts.colPrincipal"), t("debts.colInterest"), hasExtra ? t("debts.colExtra") : null, t("debts.colBalanceAfter")].filter(Boolean).map((h, i) => (
                     <th key={i} style={{ padding: "6px 10px", textAlign: "left", fontSize: 11, color: "#9ca3af", fontWeight: 600 }}>{h}</th>
                   ))}
                 </tr>
@@ -1050,7 +1064,7 @@ function ProjectionSection({
                           <td style={{ padding: "6px 10px" }}>{fmtDate(r.date)}</td>
                           <td style={{ padding: "6px 10px" }}>{<Money amount={r.principalPaid} />}</td>
                           <td style={{ padding: "6px 10px" }}>{<Money amount={r.interestPaid} />}</td>
-                          {extraMonthly > 0 && <td style={{ padding: "6px 10px" }}>{r.extraPaid > 0 ? <Money amount={r.extraPaid} /> : "—"}</td>}
+                          {hasExtra && <td style={{ padding: "6px 10px" }}>{r.extraPaid > 0 ? <Money amount={r.extraPaid} /> : "—"}</td>}
                           <td style={{ padding: "6px 10px" }}>{<Money amount={r.balanceAfter} />}</td>
                         </tr>
                       ))}

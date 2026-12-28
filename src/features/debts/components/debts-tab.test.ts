@@ -145,3 +145,20 @@ describe("findMatchingEstimatedPayment", () => {
     expect(findMatchingEstimatedPayment(payments, statement("2026-11-15", "2026-12-15"))).toBeNull();
   });
 });
+
+describe("projectRemaining with a one-time extra payment", () => {
+  it("applies it once, with the next installment, and shortens the loan", () => {
+    const m = mortgage(100_000_000, 180, [
+      payment("p1", "2026-01-01", 300_000, { interestPaid: 500_000 }),
+      payment("p2", "2026-02-01", 310_000, { interestPaid: 490_000 }),
+      payment("p3", "2026-03-01", 320_000, { interestPaid: 480_000 }),
+    ]);
+    const base = projectRemaining(m, 0);
+    const once = projectRemaining(m, 0, 5_000_000);
+    expect(once[0].extraPaid).toBe(5_000_000);
+    expect(once.slice(1).every(r => r.extraPaid === 0)).toBe(true);
+    expect(base[0].balanceAfter - once[0].balanceAfter).toBe(5_000_000);
+    expect(once.length).toBeLessThan(base.length);
+    expect(projectRemaining(m, 100_000, 5_000_000)[0].extraPaid).toBe(5_100_000);
+  });
+});

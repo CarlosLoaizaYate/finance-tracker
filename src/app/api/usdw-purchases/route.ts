@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
-
-const logError = (step: string, error: unknown) => {
-  console.error(`[usdw-purchases] ${step}:`, error);
-};
+import { apiError } from "@/lib/api-error";
+import { usdwPurchaseSchema } from "@/lib/trade-schemas";
 
 // GET /api/usdw-purchases
 export async function GET() {
@@ -21,8 +19,7 @@ export async function GET() {
 
     return NextResponse.json(purchases);
   } catch (error) {
-    logError("GET", error);
-    return NextResponse.json({ error: "Failed to fetch purchases" }, { status: 500 });
+    return apiError("usdw-purchases", "GET", error);
   }
 }
 
@@ -34,27 +31,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { date, copAmount, commissionCop, usdwAmount, notes } = body;
-
-    if (!date || !copAmount || !usdwAmount) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
+    const data = usdwPurchaseSchema.parse(await request.json());
     const purchase = await prisma.usdwPurchase.create({
-      data: {
-        date: new Date(date),
-        copAmount,
-        commissionCop: commissionCop ?? 0,
-        usdwAmount,
-        notes: notes || "",
-        userId: user.id,
-      },
+      data: { ...data, userId: user.id },
     });
 
     return NextResponse.json(purchase, { status: 201 });
   } catch (error) {
-    logError("POST", error);
-    return NextResponse.json({ error: "Failed to create purchase" }, { status: 500 });
+    return apiError("usdw-purchases", "POST", error);
   }
 }

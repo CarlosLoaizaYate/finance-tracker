@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
+import { apiError } from "@/lib/api-error";
+import { stockPriceSnapshotSchema } from "@/lib/trade-schemas";
 
 interface StockPriceSnapshotRow {
   id: string;
@@ -33,8 +35,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(snapshots);
   } catch (err) {
-    console.error("[stock-price-snapshots] GET:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("stock-price-snapshots", "GET", err);
   }
 }
 
@@ -43,12 +44,7 @@ export async function POST(request: NextRequest) {
     const user = await getAuthUser();
     if (!user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json();
-    const { investmentId, month, year, pricePerShare } = body;
-
-    if (!investmentId || !month || !year || pricePerShare == null) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
+    const { investmentId, month, year, pricePerShare } = stockPriceSnapshotSchema.parse(await request.json());
 
     const investment = await prisma.stock.findUnique({ where: { id: investmentId } });
     if (!investment || investment.userId !== user.id) {
@@ -76,8 +72,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(snapshot[0], { status: 201 });
   } catch (err) {
-    console.error("[stock-price-snapshots] POST:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("stock-price-snapshots", "POST", err);
   }
 }
 
@@ -99,7 +94,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.$executeRaw`DELETE FROM "StockPriceSnapshot" WHERE "id" = ${id}`;
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("[stock-price-snapshots] DELETE:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return apiError("stock-price-snapshots", "DELETE", err);
   }
 }
