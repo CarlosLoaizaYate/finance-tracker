@@ -1,4 +1,5 @@
 import path from "path";
+import fs from "fs";
 import { createWorker } from "tesseract.js";
 
 // Without `cachePath`, tesseract.js downloads the Spanish language data fresh from a CDN
@@ -9,5 +10,16 @@ import { createWorker } from "tesseract.js";
 const TESSDATA_DIR = path.join(process.cwd(), "src/lib/tessdata");
 
 export async function createOcrWorker() {
-  return createWorker("spa", 1, { cachePath: TESSDATA_DIR });
+  // Temporary diagnostics (see the "coptouswd.jpeg" investigation) — confirms whether the
+  // bundled files are actually present on disk at the path this function expects, in the exact
+  // environment (Vercel vs local) this code is running in, rather than assuming it from a build.
+  const tessdataFile = path.join(TESSDATA_DIR, "spa.traineddata");
+  console.error("[ocr-worker] cwd:", process.cwd(), "tessdataFile exists:", fs.existsSync(tessdataFile));
+  const t0 = Date.now();
+  const worker = await createWorker("spa", 1, {
+    cachePath: TESSDATA_DIR,
+    logger: m => console.error("[ocr-worker]", Date.now() - t0, "ms:", m.status, m.progress),
+  });
+  console.error("[ocr-worker] worker ready after", Date.now() - t0, "ms");
+  return worker;
 }

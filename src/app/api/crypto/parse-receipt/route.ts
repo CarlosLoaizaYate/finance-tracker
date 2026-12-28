@@ -17,8 +17,11 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    console.error("[crypto/parse-receipt] file received, bytes:", buffer.length);
     const worker = await createOcrWorker();
+    const t0 = Date.now();
     const { data: { text } } = await worker.recognize(buffer);
+    console.error("[crypto/parse-receipt] recognize done after", Date.now() - t0, "ms, text:", JSON.stringify(text));
     await worker.terminate();
 
     const parsed = parseWeniaReceipt(text);
