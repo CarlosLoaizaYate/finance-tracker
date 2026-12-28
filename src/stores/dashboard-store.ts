@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { lastMonthOf } from "@/lib/years";
 
 export type TabName = "summary" | "expenses" | "investments" | "debts" | "settings";
 
@@ -11,7 +12,10 @@ interface DashboardState {
   year: number;
   setYear: (year: number) => void;
 
-  // Month range (for summary & expenses)
+  // Year and month range in the summary tab. Kept apart from `year` so looking back at a past
+  // year there does not change the year other tabs work with.
+  summaryYear: number;
+  setSummaryYear: (y: number) => void;
   monthFrom: number;
   monthTo: number;
   setMonthFrom: (m: number) => void;
@@ -38,8 +42,12 @@ export const useDashboardStore = create<DashboardState>((set) => ({
   year: currentYear,
   setYear: (year) => set({ year }),
 
+  summaryYear: currentYear,
+  setSummaryYear: (summaryYear) =>
+    set({ summaryYear, monthFrom: 0, monthTo: lastMonthOf(summaryYear) }),
+
   monthFrom: 0, // Jan
-  monthTo: 11,   // Dec
+  monthTo: lastMonthOf(currentYear),
   setMonthFrom: (monthFrom) => set({ monthFrom }),
   setMonthTo: (monthTo) => set({ monthTo }),
 

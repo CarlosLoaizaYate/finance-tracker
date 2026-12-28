@@ -39,6 +39,7 @@ import {
 } from "@/hooks/use-finance-data";
 import { useDashboardStore } from "@/stores/dashboard-store";
 import { MONTHS } from "@/lib/constants";
+import { yearsUpTo } from "@/lib/years";
 import { fmt, gainPc, formatCopInput, parse } from "@/lib/formatters";
 import EditableCell from "@/components/ui/editable-cell";
 import Kpi from "@/components/ui/kpi";
@@ -54,7 +55,7 @@ import { useTranslation } from "@/hooks/use-translation";
 
 export default function SummaryTab() {
   const { t } = useTranslation();
-  const { year, monthFrom, monthTo, setMonthFrom, setMonthTo } = useDashboardStore();
+  const { summaryYear: year, setSummaryYear, monthFrom, monthTo, setMonthFrom, setMonthTo } = useDashboardStore();
 
   const { data: dbItems = [] } = useExpenseItems();
   const { data: dbRecords = [] } = useExpenseRecords(year);
@@ -143,12 +144,13 @@ export default function SummaryTab() {
       .sort((a, b) => b.value - a.value);
   }, [range, gastos, itemById, categories, cardInstallments, year]);
 
-  // Current month income total for banner (0-based, same as IncomeHistory.effectiveMonth and
-  // the monthFrom/monthTo range elsewhere in this file — this used to add 1 and so queried one
-  // month ahead of what everything else here means by "month")
-  const curMonth = new Date().getMonth();
+  // Income banner: the current month, or the last selected month when looking at a past year.
+  // 0-based, same as IncomeHistory.effectiveMonth and the monthFrom/monthTo range.
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const bannerMonth = year === thisYear ? now.getMonth() : monthTo;
   const currentIncomeTotal = incomeSources.reduce(
-    (s, src) => s + effectiveIncomeAmount(src, curMonth, year),
+    (s, src) => s + effectiveIncomeAmount(src, bannerMonth, year),
     0
   );
 
@@ -159,6 +161,13 @@ export default function SummaryTab() {
       {/* Filters */}
       <div style={{ background: "#fff", borderRadius: 12, padding: "12px 18px", marginBottom: 16, boxShadow: "0 1px 4px #0001",
         display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <label htmlFor="summary-year" style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>{t("summary.yearLabel")}</label>
+          <select id="summary-year" value={year} onChange={(e) => setSummaryYear(+e.target.value)}
+            style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}>
+            {yearsUpTo(thisYear).map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <label style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>{t("summary.from")}</label>
           <select value={monthFrom} onChange={(e) => setMonthFrom(Math.min(+e.target.value, monthTo))}
@@ -192,12 +201,12 @@ export default function SummaryTab() {
               <div key={src.id}>
                 <div style={{ fontSize: 11, opacity: 0.8 }}>{src.name}</div>
                 <div style={{ fontSize: 17, fontWeight: 700 }}>
-                  {<Money amount={effectiveIncomeAmount(src, curMonth, year)} />}
+                  {<Money amount={effectiveIncomeAmount(src, bannerMonth, year)} />}
                 </div>
               </div>
             ))}
             <div style={{ borderLeft: "1px solid rgba(255,255,255,0.3)", paddingLeft: 20 }}>
-              <div style={{ fontSize: 11, opacity: 0.8 }}>{t("summary.totalMonthlyIncome")}</div>
+              <div style={{ fontSize: 11, opacity: 0.8 }}>{t("summary.totalMonthlyIncome")} · {MONTHS[bannerMonth]} {year}</div>
               <div style={{ fontSize: 20, fontWeight: 800 }}>{<Money amount={currentIncomeTotal} />}</div>
             </div>
           </>

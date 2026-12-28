@@ -1,4 +1,5 @@
 export const summaryEn = {
+  yearLabel: "Year:",
   from: "From:",
   to: "To:",
   monthSelectedOne: "{{count}} month selected",
@@ -83,6 +84,7 @@ export const summaryEn = {
 };
 
 export const summaryEs: typeof summaryEn = {
+  yearLabel: "Año:",
   from: "Desde:",
   to: "Hasta:",
   monthSelectedOne: "{{count}} mes seleccionado",

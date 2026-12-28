@@ -20,6 +20,7 @@ import {
 } from "@/hooks/use-finance-data";
 import { useDashboardStore } from "@/stores/dashboard-store";
 import { MONTHS } from "@/lib/constants";
+import { yearsUpTo } from "@/lib/years";
 import ImportMovements from "./import-movements";
 import EditableCell from "@/components/ui/editable-cell";
 import Money from "@/components/ui/money";
@@ -592,7 +593,7 @@ function AddInstallmentForm({ month, year, onDone }: { month: number; year: numb
           </select>
           <select value={startYear} onChange={(e) => setStartYear(+e.target.value)}
             style={{ padding: "5px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13 }}>
-            {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
+            {yearsUpTo(new Date().getFullYear() + 1).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
       </div>
@@ -922,7 +923,7 @@ function YearlyHistorySection({
   }, [histRecords, valid, fromYear, toYear, items]);
 
   const cats = useMemo(() => Object.values(catById), [catById]);
-  const yearOptions = [2023, 2024, 2025, 2026, 2027, 2028];
+  const yearOptions = yearsUpTo(now.getFullYear() + 1);
 
   return (
     <div style={{ background: "#fff", borderRadius: 12, boxShadow: "0 1px 4px #0001", overflow: "hidden" }}>
@@ -1020,7 +1021,7 @@ export default function ExpensesTab() {
             onChange={(e) => setExpenseYear(+e.target.value)}
             style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 12 }}
           >
-            {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
+            {yearsUpTo(new Date().getFullYear() + 1).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <label style={{ fontSize: 12, fontWeight: 600, color: "#374151", marginLeft: 8 }}>{t("expenses.monthLabel")}</label>
           <select
