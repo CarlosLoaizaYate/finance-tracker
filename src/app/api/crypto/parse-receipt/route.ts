@@ -20,7 +20,13 @@ export async function POST(req: NextRequest) {
     console.error("[crypto/parse-receipt] file received, bytes:", buffer.length);
     const worker = await createOcrWorker();
     const t0 = Date.now();
-    const { data: { text } } = await worker.recognize(buffer);
+    const { data: { text } } = await Promise.race([
+      worker.recognize(buffer),
+      new Promise<never>((_, reject) => setTimeout(
+        () => reject(new Error("OCR recognize() stuck for 60s (past the point it took <1s locally)")),
+        60_000
+      )),
+    ]);
     console.error("[crypto/parse-receipt] recognize done after", Date.now() - t0, "ms, text:", JSON.stringify(text));
     await worker.terminate();
 
